@@ -189,6 +189,7 @@ def ground(x, y, fine=True):
     hill = lambda cx, cy, sx, sy, h: h * np.exp(-((x - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
     z = z + hill(-4.3, 6.6, 1.9, 3, .55) + hill(4.6, 7.4, 2., 3.2, .62) + hill(-8.6, 13.5, 2.6, 4, 1.3) + hill(9.6, 15, 3, 5, 1.5)
     i = shore(x) - y; z = z + 4.4 * sstep(4, 20, i) * sstep(13, 22, x) * (.55 + .6 * fbm(x * .12, y * .12, 3, 5))
+    z = z + np.maximum(2.2274 - z, 0) * np.exp(-np.minimum(((x - 30.5) / 7.5) ** 6 + ((y - 72) / 5.) ** 6, 50))      # level ground for the house
     dry = sstep(1, 6, i) * sstep(4.9, 6.5, y); z = z + dry * ((fbm(x * .55, y * .55, 4, 2) - .5) * .34)
     side = sstep(1.35, 2.5, np.abs(x + .12 * np.sin(y * 3))) * sstep(6.4, 4.6, y); z = z + side * (.06 + .24 * fbm(x * 1.5, y * 1.5, 3, 8))
     for a, b, h in TUFTS: z = z + .10 * h * np.exp(-((x - a) ** 2 + (y - b) ** 2) / .07)
@@ -221,7 +222,7 @@ def sea():
         foam = np.maximum(foam, e * np.where(q < 0, np.exp(-((q + .12) / (.5 + .3 * s / 3)) ** 2), np.exp(-q / .38)) * 1.1); foam = np.maximum(foam, .56 * e * np.where(q > 0, np.exp(-(q / 2.6) ** 2), np.exp(-(q / .9) ** 2)))
     edge = d + .55 + 1.5 * (fbm(X * .42, X * 0 + 3, 3, 31) - .5) * 2                # lobes of the last wave running up the sand
     foam = np.maximum(foam, .98 * np.exp(-((edge - .16) / .17) ** 2)); foam = np.maximum(foam, .58 * sstep(0, .3, edge) * sstep(4.0, .3, edge))
-    Z = Z * sstep(0, 3, edge) + lift + .05 * np.clip(foam, 0, 1) * (1 + 2.2 * (fbm(X * 5, Y * 3, 3, 40) - .5)) * sstep(60, 20, Y); G = ground(X, Y, False); Z = np.where(d < 2.5, np.maximum(SEA + Z, G + .012 + .03 * sstep(0, .25, edge)), SEA + Z); Z = np.where(edge < 0, G - .08, Z)
+    Z = Z * sstep(0, 3, edge) + lift + .05 * np.clip(foam, 0, 1) * (1 + 2.2 * (fbm(X * 5, Y * 3, 3, 40) - .5)) * sstep(60, 20, Y); G = ground(X, Y, False); Z = np.where(d < 2.5, np.maximum(SEA + Z, G + .012 + .03 * sstep(0, .25, edge)), SEA + Z); Z = np.where((edge < 0) | (G > SEA + .45), np.minimum(G - .08, SEA + .45), Z)
     m, t, i = new('sea', rough=.07); o, f, cr = obj(t), att(t, 'v'), att(t, 'h'); i['IOR'].default_value = 1.33
     lace = nd(t, 'TexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=nd(t, 'VectorMath', {'operation': 'ADD'}, i0=stretch(t, o, (1, .7, 1)), i1=nd(t, 'TexNoise', Vector=o, Scale=2.2, Detail=5.).node.outputs[1]), Scale=3.4); n = tex(t, o, 3.2, 6, .65)
     cov = mth(t, 'ADD', f, mth(t, 'SUBTRACT', mth(t, 'MULTIPLY', n, .5), mth(t, 'ADD', .25, mth(t, 'MULTIPLY', rng_(t, lace, 0, .32), .62)))); cov = rng_(t, cov, .26, .50)
@@ -299,7 +300,7 @@ def stilts(cx=2.75, cy=33.5, top=6.1):
 
 def frisian(cx=30.5, cy=72):
     """Thatched house on the headland."""
-    g = float(ground(np.array(cx), np.array(float(cy)))) - .2; W, D, H = 5.6, 2.9, 2.3; brick = mat('brick', '#C98B6B', .9, vary=.15); th = mat('thatch', '#A98B62', .95, vary=.2, bump=.8, bump_scale=6); white = mat('whitewash', '#FFF4E2', .8); obs = [box((2 * W, 2 * D, H), (cx, cy, g + H / 2), .05, white), box((2 * W + .1, 2 * D + .1, .5), (cx, cy, g + .25), .03, brick)]
+    g = float(ground(np.array(cx), np.array(float(cy)))) - .2; W, D, H = 5.6, 2.9, 2.3; brick = mat('brick', '#C98B6B', .9, vary=.15); th = mat('thatch', '#A98B62', .95, vary=.2, bump=.8, bump_scale=6); white = mat('whitewash', '#FFF4E2', .8); obs = [box((2 * W, 2 * D, H), (cx, cy, g + H / 2), .05, white), box((2 * W + .1, 2 * D + .1, 1.7), (cx, cy, g - .35), .03, brick)]
     def gable(w, d, h, rise, loc, rot=0):
         t = np.linspace(-1, 1, 15); prof = np.stack([t * (d + .55), h - .35 + (rise + .35) * (1 - np.abs(t) ** 1.25)], 1); k = np.array([-1, -.97, .97, 1]); V = [[(q * (w + .25) * (1 if 0 < j < 3 else .985), y, z + (0 if 0 < j < 3 else -.12)) for y, z in prof] for j, q in enumerate(k)]; o = mesh('thatch', V, gridf(15, 4), th, loc=loc); o.rotation_euler[2] = rot; s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .42; s.offset = 1; b = o.modifiers.new('b', 'BEVEL'); b.width = .14; b.segments = 3
         mesh('gable', [(q * w * .97, y, z) for q in (-1, 1) for y, z in ((-d, h - .1), (d, h - .1), (0, h + rise * .96), (0, h + rise * .96))], [(0, 1, 2, 3), (4, 6, 5, 7)], white, loc=loc).rotation_euler[2] = rot
@@ -417,14 +418,23 @@ def crops(s):
         a, b, c, d, *e = map(float, q.split(',')); r.resolution_percentage = int(e[0]) if e else 75; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = a, b, 1 - d, 1 - c; p = render(f'assets/worlds/beach-{n}.webp'); grade(p).save(p)
     return 1
 
+def bands(s, n=8, pad=24):
+    """Full render in strips that are kept in /tmp, so an interrupted run carries on where it stopped."""
+    r = s.render; N = r.resolution_x; h = N // n; out = Image.new('RGB', (N, N)); d = '/tmp/sandbank-test/beach-bands'; os.makedirs(d, exist_ok=True); r.use_border = r.use_crop_to_border = True
+    for k in range(n):
+        a, b, f = max(0, k * h - pad), min(N, (k + 1) * h + pad), f'{d}/{k}.png'
+        if not os.path.exists(f): t = time.time(); r.border_min_y, r.border_max_y = 1 - (b - .25) / N, min(1, 1 - (a - .25) / N); r.filepath = f'{d}/new.png'; bpy.ops.render.render(write_still=True); os.replace(r.filepath, f); print(f'band {k} {time.time() - t:.0f}s', flush=True)
+        out.paste(Image.open(f).convert('RGB').crop((0, k * h - a, N, (k + 1) * h - a)), (0, k * h))
+    p = f'{d}/whole.png'; out.save(p); [os.remove(f'{d}/{k}.png') for k in range(n)]; return p
+
 def main():
-    s = scene(2048, 2048, samples=int(os.environ.get('SAMPLES', 80))); s.cycles.adaptive_threshold = .03; cam = camera((0, 0, EYE), (0, 10, EYE), 35, fstop=3.0, focus=5.2); cam.data.shift_y = HOR - .5; cam.data.dof.aperture_blades = 0
+    s = scene(2048, 2048, samples=int(os.environ.get('SAMPLES', 64))); s.cycles.adaptive_threshold = .03; cam = camera((0, 0, EYE), (0, 10, EYE), 35, fstop=3.0, focus=5.2); cam.data.shift_y = HOR - .5; cam.data.dof.aperture_blades = 0
     sky('#4F9FDC', '#FFDDB4', '#C79A68', .85); light('SUN', SUN * 50, energy=5.2, color='#FFC98E', size=.012); backdrop(); land(); sea(); tops = deck(); stilts(); frisian(); groyne()
     A, B, D = chair('#E4553C', 7), chair('#1E7F8C', 12), chair('#E0A030', 3); keep = []
     for o, x, y, r, t in ((A, -2.75, 7.0, .42, .03), (B, 3.15, 7.9, -.50, -.03), (D, -4.9, 11.6, .5, .02), (B, -3.5, 14.2, .25, -.02), (A, 5.1, 12.2, -.35, .02), (D, 4.3, 15.5, -.2, 0), (A, -6.6, 16.8, .6, 0), (B, 7.6, 17.2, -.6, 0)):
         copy(o, (x, y, float(ground(np.array(x), np.array(y), False)) - .05), r, 1, (0, t)); keep.append((x, y - .5, 1.0))
     for o in (A, B, D): bpy.data.objects.remove(o)
     plants(keep + [(2.25, 8.35, .9)]); t = tops[-1][0]; gull((t[0] - .01, t[1], t[2] + .155), .35, 1.0); flying((-2.3, 14, 4.9), .5, 1.0); flying((6.3, 19, 5.3), 2.6, 1.1, -.2, .2); flying((-2.0, 24, 6.6), .7, 1.0, .3, .45); toys(); sails(); kite((-7.3, 22, 5.9), (-5.9, 17, -.6), 1.15); haze()
-    if not crops(s): p = render('assets/worlds/beach.webp', 100); grade(p).save(p, **({'quality': 88, 'method': 6} if FINAL else {}))
+    if not crops(s): p = bands(s) if FINAL else render('assets/worlds/beach.webp'); grade(p).save(os.path.join(ROOT, 'assets/worlds/beach.webp') if FINAL else p, **({'quality': 88, 'method': 6} if FINAL else {}))
 if __name__ == '__main__':
     main()

@@ -46,10 +46,10 @@ L('Bottleneck Fee', [4, 9, 1], { hide: .2, mask: [rod(0, 78, 36, 114, 5), rod(12
 L('Mirage Savings', [4, 9, 1], { hide: .4, things: ['gem'], help: .6, counter: .8 });
 L('Trickle-Down Economics', [4, 8, 1], { hide: .25, mask: pegs([20, 60, 4], [60, 60, 4], [100, 60, 4], [40, 78, 4], [80, 78, 4], [20, 96, 4], [60, 96, 4], [100, 96, 4], [40, 114, 4], [80, 114, 4]), help: .7, counter: .75 });
 L('Pyramid Scheme', [4, 9, 1], { hide: .3, mask: [rod(60, 84, 32, 114, 5), rod(60, 84, 88, 114, 5)], things: ['bar'], help: .6, counter: .8 });
-L('The Last Straw', [4, 8, 1], { hide: .3, chain: 1, help: .7, counter: .75 });
+L('The Last Straw', [4, 8, 1], { hide: .3, chain: 1, help: .8, counter: .7 });
 L('Hedge Fund', [5, 8, 1], { hide: .5, mask: pegs([24, 100, 7], [60, 72, 7], [96, 100, 7]), chain: 2, help: .7, counter: .75 });
 L('Shifting Sands Ltd', [4, 8.5, 1], { hide: .5, mask: [rod(14, 64, 44, 94, 5), rod(106, 82, 76, 112, 5)], help: .8, counter: .7 });
-L('Camel Overdraft', [4, 8, 1], { hide: .4, things: ['coin', 'gem'], chain: 1, help: .9, counter: .62 });
+L('Camel Overdraft', [4, 8, 1], { hide: .4, things: ['coin', 'gem'], chain: 1, help: .95, counter: .55 });
 L('Hourglass Mortgage', [4, 8, 1], { hide: .5, mask: [rod(0, 54, 44, 98, 5), rod(120, 54, 76, 98, 5)], things: ['key'], help: .8, counter: .7 });
 L('Dune Diligence', [4, 7.5, 1], { hide: .5, mask: pegs([30, 90, 6], [90, 90, 6], [60, 110, 6]), things: ['gem', 'bar'], chain: 2, help: .9, counter: .62 });
 // ---------------------------------------------------------------- Deep sea: three pictures deep
@@ -76,9 +76,9 @@ L('No Atmosphere', [5, 7.5, 1], { hide: .2, chain: 3, help: .7, counter: .75 });
 L('Lunar Lender', [4, 8, 1], { hide: .3, mask: [rod(16, 76, 46, 106, 5), rod(104, 76, 74, 106, 5)], things: ['bar'], chain: 1, help: .7, counter: .75 });
 L('Dark Side of the Loan', [4, 11, 1], { deep: 3, hide: .8, things: [['gem', 2]], help: .9, counter: .62 });
 L('Astronomical Rates', [5, 10, 1], { deep: 3, hide: .3, chain: 3, help: .8, counter: .7 });
-L('Space for Rent', [4, 11, 1], { deep: 3, hide: .3, mask: pegs([24, 70, 5], [60, 90, 5], [96, 70, 5]), chain: 1, help: .8, counter: .7 });
+L('Space for Rent', [4, 11, 1], { deep: 3, hide: .3, mask: pegs([24, 70, 5], [60, 90, 5], [96, 70, 5]), chain: 1, help: .9, counter: .62 });
 L('Zero G, Zero Percent', [4, 11, 1], { deep: 3, hide: .4, things: ['key', ['coin', 2]], chain: 1, help: .7, counter: .75 });
-L('Eclipse Clause', [4, 10, 1], { deep: 3, hide: .6, mask: [['peg', 60, 88, 12]], things: [['pearl', 2]], chain: 2, help: .8, counter: .7 });
+L('Eclipse Clause', [4, 10, 1], { deep: 3, hide: .6, mask: [['peg', 60, 88, 12]], things: [['pearl', 2]], chain: 2, help: .9, counter: .62 });
 L('The Big Withdrawal', [4, 10, 1], { deep: 3, hide: .4, mask: pegs([30, 100, 5], [90, 100, 5]), things: ['gem', ['bar', 2], ['bar', 2]], chain: 3, help: .8, counter: .7 });
 
 // Endless: the pictures keep coming, with smaller buckets and more secrets.
