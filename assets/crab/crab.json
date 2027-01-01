@@ -8,6 +8,21 @@
    "cols": 6,
    "fps": 12,
    "loop": true
+  },
+  "cheer": {
+   "file": "cheer.webp",
+   "frames": 26,
+   "cols": 6,
+   "fps": 22,
+   "loop": false
+  },
+  "worry": {
+   "file": "worry.webp",
+   "frames": 32,
+   "cols": 6,
+   "fps": 15,
+   "loop": true,
+   "from": 8
   }
  },
  "claw": {
