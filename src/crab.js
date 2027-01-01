@@ -10,12 +10,13 @@ export class Crab {
     }).catch(() => {});
   }
   // What he does when nothing special is going on: 'idle' or 'worry'.
-  mood(name) { if (this.base === name) return; const was = this.base; this.base = name; if (this.now === was) this.play(name); }
+  mood(name) { if (this.base === name) return; const was = this.base; this.base = name; if (this.now === was || this.now === 'idle') this.play(name); }
   play(name) { if (!this.sheets[name]) return; this.now = name; this.t = 0; this.last = -1; }
   tick(dt) {
     const im = this.sheets[this.now], a = this.info?.anims[this.now]; if (!im) return;
     this.t += dt; let f = Math.floor(this.t * a.fps);
-    if (f >= a.frames) { if (this.now !== this.base) { this.play(this.base); return; } f %= a.frames; }
+    const rest = this.sheets[this.base] ? this.base : 'idle', from = a.from || 0; // from: where the loop starts, after a lead-in
+    if (f >= a.frames) { if (this.now !== rest) { this.play(rest); return; } f = from + (f - from) % (a.frames - from); }
     if (f === this.last) return; this.last = f;
     const { w, h } = this.info; this.ctx.clearRect(0, 0, w, h); this.ctx.drawImage(im, (f % a.cols) * w, Math.floor(f / a.cols) * h, w, h, 0, 0, w, h);
   }

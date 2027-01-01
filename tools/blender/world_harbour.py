@@ -656,7 +656,7 @@ def grade(path):
     c *= np.array([1.02, .985, 1.02], np.float32); r = np.hypot((xx - .5) * .9, yy - .5); c *= (1 - .38 * ss(.38, .80, r))[..., None]; c *= 1 + np.random.default_rng(1).normal(0, .010, (h, w, 1)).astype(np.float32)   # a breath of grain keeps the sky from banding
     o = np.concatenate([c, np.ones((h, w, 1), np.float32)], -1)[::-1]; q = bpy.data.images.new('o', w, h, float_buffer=True); q.colorspace_settings.name = 'Linear Rec.709'; q.pixels.foreach_set(o.astype(np.float32).ravel()); s = bpy.context.scene
     s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGB'; t = '/tmp/sandbank-test/harbour.tmp.png'; q.save_render(t, scene=s); im = Image.open(t).convert('RGB')
-    out = os.path.join(ROOT, 'assets/worlds/harbour.webp') if FINAL else '/tmp/sandbank-test/harbour.png'; im.save(out, **({'quality': 90, 'method': 6} if FINAL else {})); print('WROTE', out, im.size, os.path.getsize(out) // 1024, 'kB', flush=True)
+    out = os.path.join(ROOT, 'assets/worlds/harbour.webp') if FINAL and not os.environ.get('CROP') else '/tmp/sandbank-test/harbour.png'; im.save(out, **({'quality': 90, 'method': 6} if out.endswith('.webp') else {})); print('WROTE', out, im.size, os.path.getsize(out) // 1024, 'kB', flush=True)
 
 def main():
     s = scene(2048, 2048, 80, exposure=float(os.environ.get('EXP', .0))); t0 = time.time(); os.makedirs('/tmp/sandbank-test', exist_ok=True)

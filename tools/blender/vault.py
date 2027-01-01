@@ -1,7 +1,8 @@
 """The glass vault: one construction, five characters.
   tools/blender/run.sh tools/blender/vault.py beach                 quick look (1/4 size) in /tmp/sandbank-test
   tools/blender/run.sh tools/blender/vault.py beach crop=0,1300,520,500   full-size detail of a part
-  FINAL=1 tools/blender/run.sh tools/blender/vault.py all           all frames, glass.webp and frames.json
+  tools/blender/run.sh tools/blender/vault.py beach quick           final size, few samples, straight into assets/vault
+  FINAL=1 tools/blender/run.sh tools/blender/vault.py all           all frames and frames.json
 Everything is laid out in image pixels (x right, y down); h is how far something sticks out towards the camera."""
 import json, random
 import numpy as np
@@ -274,9 +275,9 @@ def both(f):
 
 # ---------- five characters ----------
 def beach():
-    brass_ = surf('brass', '#E6B458', .13, 1, vary=.04, bump=(('orange', 3, .07),), cavity=('#4a2c10', .7, 6))
-    satin = surf('satin', '#CF9233', .34, 1, vary=.06, bump=(('brushX', 90, .25),), cavity=('#4a2c10', .7, 8))
-    cream = surf('cream', '#F4E3BF', .28, coat=1, vary=.025, bump=(('orange', 7, .12),), cavity=('#9c6f3c', .5, 10)); sea = surf('sea', '#0C5363', .16, coat=1, vary=.12, bump=(('orange', 7, .1),), cavity=('#06262e', .6, 10))
+    brass_ = surf('brass', '#D9AE62', .42, 1, vary=.04, bump=(('orange', 3, .07),), cavity=('#4a2c10', .7, 6))
+    satin = surf('satin', '#CF9C4C', .5, 1, vary=.06, bump=(('brushX', 90, .25),), cavity=('#4a2c10', .7, 8))
+    cream = surf('cream', '#F4E3BF', .45, coat=.2, vary=.025, bump=(('orange', 7, .12),), cavity=('#9c6f3c', .5, 10)); sea = surf('sea', '#0C5363', .35, coat=.3, vary=.12, bump=(('orange', 7, .1),), cavity=('#06262e', .6, 10))
     M = dict(body=cream, trim=brass_, bezel=brass_, band=brass_, dark=mat('dark', '#120d14', .5), door=sea, plate=cream)
     studio('#5f93c4', '#ffe2b0', '#8a6238', [(-62, 30, 46, 60, 8, '#fff0d0', 5), (48, 38, 26, 74, 5, '#ffe7c4', 2.2), (0, 78, 120, 22, 8, '#ffffff', 2.4), (100, 10, 30, 60, 12, '#ffd08a', 1.6), (0, 42, 150, 15, 3, '#fff3dc', 3.2)], .9)
     sun(-42, 40, 3.2, '#ffdca6'); card(-300, 300, 900, 900, '#ffe9c6', 500, 200, 500); card(1500, 1500, 700, 300, '#ffc98a', 420, 900, 1500)
@@ -306,8 +307,8 @@ def beach():
         if far > 58: tube([(620 + r * c, 1722 + r * q, 102.5) for r in np.linspace(50, far, 8)], lambda t: 1.1 + 1.5 * t, brass_, 8)
 
 def harbour():
-    navy = surf('navy', '#0E3574', .3, coat=.35, spec=.3, vary=.12, bump=(('orange', 4, .25), ('noise', 30, .05)), cavity=('#070d1e', .7, 10), edge=('#8fa0b8', .35, .6, 2.5, .55))
-    brass_ = surf('brass', '#F0C44E', .16, 1, vary=.05, bump=(('orange', 4, .12),), cavity=('#3a2415', .8, 8)); white = surf('white', '#EDE4DC', .35, coat=.7, vary=.05, bump=(('orange', 5, .2),), cavity=('#5b4a52', .6, 9), edge=('#3c4f7a', .4, 0, 2, .5))
+    navy = surf('navy', '#0E3574', .45, coat=.15, spec=.3, vary=.12, bump=(('orange', 4, .25), ('noise', 30, .05)), cavity=('#070d1e', .7, 10), edge=('#8fa0b8', .35, .6, 2.5, .55))
+    brass_ = surf('brass', '#DDB460', .42, 1, vary=.05, bump=(('orange', 4, .12),), cavity=('#3a2415', .8, 8)); white = surf('white', '#EDE4DC', .5, coat=.2, vary=.05, bump=(('orange', 5, .2),), cavity=('#5b4a52', .6, 9), edge=('#3c4f7a', .4, 0, 2, .5))
     hemp = surf('hemp', '#DDB469', .85, vary=.25, vscale=8, bump=(('noise', 90, .6), ('brushZ', 160, .7)), cavity=('#4d2f18', .9, 9), spec=.25); M = dict(body=navy, trim=brass_, bezel=brass_, band=white, dark=mat('dark', '#0b0a14', .5), door=navy, plate=white)
     studio('#4a4a8c', '#ffae8c', '#231d3c', [(58, 16, 50, 44, 8, '#ffb08e', 4.4), (-54, 34, 30, 70, 6, '#c9b4ff', 1.9), (0, 76, 120, 22, 8, '#ffc6cf', 1.8), (-100, 5, 30, 40, 10, '#8aa0ff', 1.4), (0, 40, 140, 12, 3, '#ffeec4', 2.8), (0, 0, 80, 24, 8, '#ffc970', .7)], .95)
     sun(46, 34, 2.6, '#ffd2a4', .05); card(1540, 300, 900, 700, '#ffb9a0', 500, 1000, 500); card(-300, 1200, 700, 420, '#a9a4ff', 420, 200, 1400)
@@ -330,8 +331,8 @@ def harbour():
 
 def desert():
     clay = surf('clay', '#A3431F', .8, vary=.16, vscale=4, bump=(('noise', 14, .25), ('noise', 110, .35)), cavity=('#5a2413', .85, 14), edge=('#DE9A6C', .8, 0, 3.5, .8), spec=.3); pale = surf('pale', '#DDA878', .8, vary=.12, vscale=5, bump=(('noise', 90, .35),), cavity=('#7a3a1e', .9, 12), edge=('#f5d0a4', .8, 0, 3, .6), spec=.3)
-    ham = surf('hammered', '#EBAE48', .17, 1, vary=.07, bump=(('hammer', 7, .6), ('noise', 60, .04)), cavity=('#3c1d0c', .85, 9)); fine = surf('fine', '#EBAE48', .17, 1, vary=.07, bump=(('hammer', 11, .4),), cavity=('#3c1d0c', .85, 9))
-    teal = surf('tile', '#034955', .08, coat=1, vary=.28, vscale=7, bump=(('orange', 8, .3),), cavity=('#04282c', .7, 9)); M = dict(body=clay, trim=ham, bezel=fine, band=ham, dark=mat('dark', '#1a0c0a', .6), door=ham, plate=teal)
+    ham = surf('hammered', '#D9A450', .42, 1, vary=.07, bump=(('hammer', 7, .34), ('noise', 60, .04)), cavity=('#3c1d0c', .85, 9)); fine = surf('fine', '#D9A450', .44, 1, vary=.07, bump=(('hammer', 11, .22),), cavity=('#3c1d0c', .85, 9))
+    teal = surf('tile', '#07505C', .3, coat=.35, vary=.28, vscale=7, bump=(('orange', 8, .3),), cavity=('#04282c', .7, 9)); M = dict(body=clay, trim=ham, bezel=fine, band=ham, dark=mat('dark', '#1a0c0a', .6), door=ham, plate=teal)
     studio('#5b8fd0', '#ffe9c4', '#b5622c', [(-50, 48, 40, 50, 5, '#fff6e2', 8), (55, 20, 30, 50, 8, '#ffb469', 2.2), (0, 80, 120, 18, 6, '#ffffff', 2.4), (100, 0, 40, 60, 12, '#ff9a4a', 1.5), (0, 44, 150, 14, 3, '#fff0d8', 3), (-16, 16, 18, 14, 3, '#fff3dc', 3.5), (22, -4, 20, 16, 5, '#7a3410', -.55)], .85)
     sun(-36, 50, 5, '#ffe6bd', .012); card(1540, 1300, 800, 500, '#ff9c50', 450, 1000, 1400); card(-260, 300, 900, 500, '#fff2d8', 400, 200, 500)
     shell(M)
@@ -366,8 +367,8 @@ def barnacle(x, y, h, r, tilt, m, inner, rnd):
         o.data.transform(__import__('mathutils').Matrix.Translation(-Vector(P(0, 0, 0)))); o.location = P(x, y, h); o.rotation_euler = (tilt[1], rnd.random() * 6, tilt[0])
 
 def deepsea():
-    cop = surf('copper', '#F08A5A', .22, 1, vary=.1, vscale=3, spots=('#2F8878', .24, 1.7, .7, .05), cavity=('#1F7468', 1, 14), edge=('#FFB48A', .16, 1, 3, .95), bump=(('orange', 3, .2), ('noise', 40, .1)))
-    pat = surf('patina', '#1F7065', .55, .25, vary=.25, vscale=4, spots=('#63B09C', .3, 3, .8, 0), cavity=('#0b3a3a', .85, 12), edge=('#FF9F6E', .2, 1, 3.5, 1), bump=(('noise', 24, .35), ('noise', 90, .2))); pol = surf('polished', '#F59262', .17, 1, vary=.06, spots=('#2F8878', .08, 3, .7, .05), cavity=('#1F7468', 1, 7), bump=(('orange', 4, .3),))
+    cop = surf('copper', '#D98660', .44, 1, vary=.1, vscale=3, spots=('#2F8878', .24, 1.7, .7, .05), cavity=('#1F7468', 1, 14), edge=('#E8A27C', .4, 1, 3, .6), bump=(('orange', 3, .2), ('noise', 40, .1)))
+    pat = surf('patina', '#1F7065', .55, .25, vary=.25, vscale=4, spots=('#63B09C', .3, 3, .8, 0), cavity=('#0b3a3a', .85, 12), edge=('#DD946E', .42, 1, 3, .7), bump=(('noise', 24, .35), ('noise', 90, .2))); pol = surf('polished', '#DD8C66', .42, 1, vary=.06, spots=('#2F8878', .08, 3, .7, .05), cavity=('#1F7468', 1, 7), bump=(('orange', 4, .3),))
     shellm = surf('barnacle', '#D9D2BE', .75, vary=.2, vscale=9, bump=(('noise', 60, .5),), cavity=('#5d6a5c', .8, 9), spec=.3); dk = mat('dark', '#05131a', .5); M = dict(body=pat, trim=cop, bezel=pol, band=cop, dark=dk, door=pat, plate=pat)
     studio('#9ff5ee', '#1f8f9c', '#04202c', [(-20, 72, 90, 34, 10, '#d8fff6', 4.5), (-62, 30, 20, 70, 5, '#8ff2ec', 2.4), (-34, 36, 7, 70, 3, '#c8fff6', 2.6), (50, 28, 24, 60, 8, '#4fc7d8', 1.8), (100, -10, 40, 50, 12, '#ff9a5a', 1.2), (0, 40, 150, 12, 3, '#e6fff6', 2.6), (0, 0, 80, 22, 8, '#ffc09a', .55)], .95, 14)
     sun(-20, 58, 2.4, '#bffcf0', .12); card(200, -400, 700, 900, '#b8fff2', 500, 400, 400); card(1500, 1500, 700, 380, '#ffb07a', 300, 1000, 1600)
@@ -391,7 +392,7 @@ def deepsea():
         barnacle(x, y, h, q, ((x - 620) / 620 * .25 * (1 if x > 900 or x < 300 else 0), -.1), shellm, dk, r)
 
 def moon():
-    cer = surf('ceramic', '#E9EAEE', .22, coat=1, vary=.02, bump=(('orange', 3, .06),), cavity=('#5b6072', .55, 8)); ti = surf('titanium', '#9FA1AD', .2, 1, vary=.03, roughvary=.1, bump=(('brushX', 110, .12),), cavity=('#15161d', .8, 8)); tz = surf('titaniumZ', '#9FA1AD', .2, 1, vary=.03, roughvary=.1, bump=(('brushZ', 110, .12),), cavity=('#15161d', .8, 8)); blue = surf('anodised', '#5A6FC0', .24, 1, vary=.2, vscale=1.2, bump=(('brushX', 110, .2),), cavity=('#0b0d1c', .8, 8))
+    cer = surf('ceramic', '#E4E5EA', .45, coat=.2, vary=.02, bump=(('orange', 3, .06),), cavity=('#5b6072', .55, 8)); ti = surf('titanium', '#A6A8B2', .42, 1, vary=.03, roughvary=.1, bump=(('brushX', 110, .12),), cavity=('#15161d', .8, 8)); tz = surf('titaniumZ', '#A6A8B2', .42, 1, vary=.03, roughvary=.1, bump=(('brushZ', 110, .12),), cavity=('#15161d', .8, 8)); blue = surf('anodised', '#5A6FC0', .42, 1, vary=.2, vscale=1.2, bump=(('brushX', 110, .2),), cavity=('#0b0d1c', .8, 8))
     org = surf('orange', '#F0662A', .3, coat=.8, cavity=('#5a1c08', .6, 7)); dk = mat('dark', '#0a0b12', .45); M = dict(body=cer, trim=ti, bezel=ti, band=tz, dark=dk, door=cer, plate=dk)
     studio('#05060c', '#0a0c18', '#5a5c66', [(-52, 36, 34, 60, 3, '#ffffff', 7), (54, 26, 34, 40, 4, '#4a7dff', 2.6), (0, 74, 110, 16, 4, '#dfe8ff', 2.6), (100, 20, 30, 60, 8, '#8fb0ff', 1.6), (-100, 10, 20, 60, 5, '#ffffff', 2), (0, 44, 150, 12, 1.5, '#ffffff', 3.4), (0, 2, 70, 26, 8, '#b4c0e0', .9)], .9, 3)
     sun(-44, 42, 4.6, '#fffaf0', .006); card(1540, 400, 800, 480, '#5d8cff', 450, 1000, 600); card(-240, 400, 900, 380, '#ffffff', 300, 200, 600)
@@ -443,26 +444,13 @@ def shoot(name, out, crop=None):
     if crop: Image.fromarray(shine(np.asarray(Image.open(tmp).convert('RGBA')).copy(), HALO.get(name, ()), 1, crop[:2])).save(out)
     else: clean(tmp, out, HALO.get(name, ())); os.remove(tmp)
 
-def glass_():
-    """Only what the pane reflects, as white with alpha: a tall window, a soft strip, and light in the ground edge."""
-    s = scene(W, H, 32, True, look='None'); s.view_settings.view_transform = 'Standard'; m = mat('pane', '#ffffff', .035, 1); n = 48; L = []
-    for i in range(n + 1):                                                                  # very slightly domed, so reflections bend
-        v = i / n * 2 - 1; L.append([P(620 + u * 556, 856 + v * 784, 60 * (1 - u * u) * .9 + 90 * (1 - v * v)) for u in np.linspace(-1, 1, n + 1)])
-    strip(L, m, False); sweep(rrect(IX0, IY0, IX1, IY1), [(-14, 2), (-12, 1), (-7, -1, 2), (-2, -8, 2), (0, -16)], m)
-    panes = [(-25 + 8.6 * i, 11 + 13.5 * j, 7.4, 12, .45, '#ffffff', .05 + .035 * j) for i in range(2) for j in range(3)]
-    studio('#000000', '#000000', '#000000', panes + [(17, 8, 2.2, 70, .7, '#ffffff', .10), (21, 8, .9, 70, .5, '#ffffff', .07), (-75, 30, 50, 70, 8, '#fff6e4', 1.1), (60, 20, 24, 60, 6, '#ffffff', .6), (0, 75, 160, 30, 6, '#ffffff', 1.0), (0, -60, 120, 20, 8, '#ffffff', .3)])
-    camera(P(620, 900, 2000), P(620, 900), ortho=H / U); tmp = '/tmp/sandbank-test/glass.raw.png'; s.render.filepath = tmp; bpy.ops.render.render(write_still=True)
-    a = np.asarray(Image.open(tmp).convert('RGBA')).astype(float) / 255; k = a.shape[1] / W; l = a[..., :3].max(-1) ** 2.2 * a[..., 3]; o = np.ones(a.shape); o[..., :3] = np.where(l[..., None] > .004, a[..., :3] / np.maximum(a[..., :3].max(-1, keepdims=True), 1e-4), 1); o[..., 3] = np.clip(l * 1.4, 0, .6)
-    x0, y0, x1, y1 = [round(v * k) for v in (IX0, IY0, IX1, IY1)]; q = np.zeros_like(o); q[y0:y1, x0:x1] = o[y0:y1, x0:x1]; out = os.path.join(ROOT, 'assets/vault/glass.webp') if FINAL else '/tmp/sandbank-test/vault-glass.png'
-    Image.fromarray((q * 255 + .5).astype(np.uint8)).save(out, **({'quality': 88, 'method': 6} if FINAL else {})); print('SAVED', out, flush=True)
-
 def main():
-    arg = sys.argv[1:]; crop = next((tuple(map(int, a[5:].split(','))) for a in arg if a.startswith('crop=')), None); which = [a for a in arg if '=' not in a] or ['all']
+    arg = sys.argv[1:]; crop = next((tuple(map(int, a[5:].split(','))) for a in arg if a.startswith('crop=')), None); quick = 'quick' in arg; which = [a for a in arg if '=' not in a and a != 'quick'] or ['all']
     for w in (WORLDS if 'all' in which else [w for w in which if w in WORLDS]):
         s = scene(W, H, 64, True); globals()[w]()
         if crop and not FINAL: s.cycles.samples = 12
-        shoot(w, f'/tmp/sandbank-test/vault-{w}-{crop[0]}-{crop[1]}.png' if crop else os.path.join(ROOT, f'assets/vault/frame-{w}.webp') if FINAL else f'/tmp/sandbank-test/vault-{w}.png', crop)
-    if 'all' in which or 'glass' in which: glass_()
+        if quick: s.cycles.samples = 20; s.render.resolution_percentage = 100
+        shoot(w, f'/tmp/sandbank-test/vault-{w}-{crop[0]}-{crop[1]}.png' if crop else os.path.join(ROOT, f'assets/vault/frame-{w}.webp') if FINAL or quick else f'/tmp/sandbank-test/vault-{w}.png', crop)
     if FINAL and not crop: json.dump({'size': [W, H], 'inside': list(IN), 'ledge': LEDGE, 'hatch': list(MOUTH)}, open(os.path.join(ROOT, 'assets/vault/frames.json'), 'w'))
 
 if __name__ == '__main__': main()

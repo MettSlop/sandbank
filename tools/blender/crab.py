@@ -316,7 +316,9 @@ class Pinch:
 
 # ------------------------------------------------------------------ set
 def stage(w, h, view=VIEW, samples=96, look='AgX - Punchy', foot_px=3, floor=True):
-    s = scene(w, h, samples, True, look, .5); s.render.resolution_percentage = 100; s.cycles.sample_clamp_indirect = 4; s.cycles.max_bounces = 5; s.cycles.adaptive_threshold = .03
+    s = scene(w, h, samples, True, look, .5); s.render.resolution_percentage = 100; s.cycles.sample_clamp_indirect = 4;
+    if os.environ.get('THREADS'): s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ['THREADS'])
+    s.cycles.max_bounces = 5; s.cycles.adaptive_threshold = .03
     sky('#BFD9F2', '#FFE9CF', '#C79A6B', .55)
     D = 13; lens = 36 * D / view; cam = camera((0, -D * math.cos(.13), 1.5 + D * math.sin(.13)), (0, 0, 1.5), lens)
     from bpy_extras.object_utils import world_to_camera_view as wv

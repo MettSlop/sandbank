@@ -9,5 +9,15 @@
    "fps": 12,
    "loop": true
   }
+ },
+ "claw": {
+  "open": "claw-open.webp",
+  "shut": "claw-shut.webp",
+  "w": 440,
+  "h": 1200,
+  "tip": [
+   227,
+   1088
+  ]
  }
 }

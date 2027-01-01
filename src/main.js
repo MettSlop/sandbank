@@ -72,9 +72,9 @@ function disarm() { arming = null; delete document.body.dataset.tool; document.q
 function aim(p, e) { const x = Math.floor(p.x), y = Math.floor(p.y); if (!pick(x, y)) return; disarm(); snatch(e.clientX, e.clientY, () => { if (game?.use('pinch', x, y)) shake = .9; }); }
 // Pinch's claw comes down, takes the patch and leaves.
 function snatch(x, y, take) {
-  crab.play('pinch'); const im = new Image(), w = canvas.clientWidth * .34; im.src = claw.open.src; im.style.cssText = `position:fixed;left:${x - w / 2}px;top:0;width:${w}px;z-index:35;pointer-events:none;transform:translateY(-110%)`; document.body.append(im);
+  crab.play('pinch'); const im = new Image(), w = canvas.clientWidth * .34; const own = claw.open.naturalWidth && claw.shut.naturalWidth; im.src = own ? claw.open.src : 'assets/ui/tool-pinch.webp'; im.style.cssText = `position:fixed;left:${x - w / 2}px;top:0;width:${w}px;z-index:35;pointer-events:none;transform:translateY(-110%)`; document.body.append(im);
   const h = im.getBoundingClientRect().height || w * 2, k = [{ transform: 'translateY(-110%)' }, { transform: `translateY(${y - h + w * .2}px)` }];
-  im.animate(k, { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'forwards' }).onfinish = () => { im.src = claw.shut.src; take(); im.animate([k[1], k[1], k[0]], { duration: 460, easing: 'ease-in', fill: 'forwards' }).onfinish = () => im.remove(); };
+  im.animate(k, { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'forwards' }).onfinish = () => { if (own) im.src = claw.shut.src; take(); im.animate([k[1], k[1], k[0]], { duration: 460, easing: 'ease-in', fill: 'forwards' }).onfinish = () => im.remove(); };
 }
 
 // ---- what happens in the vault ----

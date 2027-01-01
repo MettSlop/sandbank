@@ -261,7 +261,7 @@ def tool_pinch():
     stage(512, 512, 2.6, exposure=-.4); sk = C.skin(rough=.55); sk.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 0; ((pv, pf, pc), (dv, df, dc)), hinge = C.claw_parts(); o = [C.mesh('palm', pv, pf, pc, sk), C.mesh('finger', dv, df, dc, sk)]; o[1].matrix_world = C.M(hinge, (0, -.55, 0))
     for c, z in zip(C.Pinch.cuff(SimpleNamespace(cloth=mat('linen', '#FFF6E6', .75, sheen=.3), brass=soft('button', SEA))), (-.2, -.1)):
         c.location = (0, 0, z) if z < -.15 else (.03, -.19, z); c.scale = (1.15,) * 3; c.rotation_euler = (0, 0, 0) if z < -.15 else (math.pi / 2, 0, 0); o.append(c)
-    e = group(o, (-90, 0, 0), scale=1.35); gr = grains('sun', SANDS['sun'], 15); gr.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .35; b = ball(.3, (-.08, 1.62, .05), gr, (1, .95, .9)); group([e, b], (-8, 12, -10)); shot('assets/ui/tool-pinch.webp', (320, 320), 6)
+    e = group(o, (-90, 0, 0), scale=1.35); gr = grains('sun', SANDS['sun'], 15); gr.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .35; b = ball(.3, (-.08, 1.62, .05), gr, (1, .95, .9)); group([e, b], (-8, 12, -10)); shot('assets/ui/tool-pinch.webp', (320, 320), 6, .25)
 
 def strata(cols, scale=40, wave=.05, freq=3.0, slope=0, mix=.06, glow=.2):
     """Layers of coloured sand by height (object Y). cols = [(y up to, tones), ...] from the floor up; grains mingle where two layers meet."""
@@ -292,30 +292,30 @@ def tool_tilt():
     o = [shape([fillet(sq(.95), .3), fillet(sq(.68), .12)], .5, .11, soft('frame', CREAM), seg=8), shape([fillet(sq(.8), .1)], .08, .02, mat('dark', '#4a3f6b', .8, emit=.15), -.2)]
     lv = lambda x, h: max(-.72, min(.72, h + x * sa / ca)); top = [(x / 20 * .72, lv(x / 20 * .72, .14) + .035 * math.sin(x * .45 + 1)) for x in range(-20, 21)]; sd = shape([[(-.72, -.72), (.72, -.72)] + top[::-1]], .34, .03, None, .06)
     put(sd, strata([(-.40, SANDS['sea']), (-.06, SANDS['coral']), (2, SANDS['sun'])], 15, .03, 4, -sa / ca, .05, .4), False); group(o + [sd], (-10, 8, -a), (0, .28, 0))
-    group([shape([fillet(arrow(1.44, .27, 220, 320, .36, 2.5, True), .07)], .26, .09, soft('arrow', '#2A8C98'), seg=8)], (-10, 8, 0), (0, .3, .1)); shot('assets/ui/tool-tilt.webp', (320, 320), 6, .35)
+    group([shape([fillet(arrow(1.45, .28, 219, 321, .40, 2.6, True), .13)], .26, .07, soft('arrow', '#2A8C98'), seg=8)], (-10, 8, 0), (0, .3, .1)); shot('assets/ui/tool-tilt.webp', (320, 320), 6, .25)
 
 def tool_swap():
     """Two arrows round a little bucket."""
-    stage(512, 512, 2.75, env=.7, sun=1.9); ar = soft('arrow', '#2A8C98'); group([shape([fillet(arrow(.98, .27, a, b, .5, 2.5), .07)], .28, .1, ar, seg=8) for a, b in ((196, 22), (16, -158))], (-10, 8, 0))
+    stage(512, 512, 2.75, env=.7, sun=1.9); ar = soft('arrow', '#2A8C98'); group([shape([fillet(arrow(.97, .29, a, b, .55, 2.6), .13)], .28, .075, ar, seg=8) for a, b in ((196, 22), (16, -158))], (-10, 8, 0))
     co, cr = soft('coral', '#F2593F'), soft('cream', CREAM); body = turn_([(1e-3, 0), (.60, 0), (.68, .03), (.71, .1), (.92, 1.3), (.84, 1.3), (.66, .2), (1e-3, .2)], co); rim = turn_([(.93 + .12 * math.cos(a), 1.33 + .12 * math.sin(a)) for a in [i / 20 * math.tau for i in range(20)] + [0]], co, 60)
-    bail = rod([(1.07 * math.cos(a), .66 * math.sin(a), 1.3 + .84 * math.sin(a)) for a in [math.pi * i / 20 for i in range(21)]], .085, cr); e = group([body, rim, bail], (-90 + 20, 0, 0), (0, -.44, 0), .47); shot('assets/ui/tool-swap.webp', (320, 320), 6, .35)
+    bail = rod([(1.07 * math.cos(a), .66 * math.sin(a), 1.3 + .84 * math.sin(a)) for a in [math.pi * i / 20 for i in range(21)]], .085, cr); e = group([body, rim, bail], (-90 + 20, 0, 0), (0, -.47, 0), .50); shot('assets/ui/tool-swap.webp', (320, 320), 6, .25)
 
 def star(on):
-    stage(448, 448, 2.3); g = gold(.22) if on else mat('dull', '#a78a63', .38, 1, bump=.1, vary=.1); P = starpts(1, .55)
+    stage(448, 448, 2.3); g = gold(.22) if on else mat('dull', '#a78a63', .5, 1, bump=.1, vary=.1); P = starpts(1, .55)
     o = [shape([fillet(P, .17), fillet(P, .17, .1)], .34, .05, g)] if not on else [shape([fillet(P, .17)], .3, .06, g)]
     if on: o.append(facet(fillet(P, .17, .09, 6), .46, .02, mat('gold-star', '#FFBE32', .26, 1, bump=.04, bump_scale=9), (0, 0))); o[-1].location.z = .13
-    else: o.append(shape([fillet(P, .17, .07)], .1, .02, mat('well', '#3a2f52', .45, coat=.6), -.06))
+    else: o.append(shape([fillet(P, .17, .07)], .1, .02, soft('well', '#3a2f52'), -.06))
     group(o, (-12, 10, 0)); shot(f'assets/ui/star-{"on" if on else "off"}.webp', (256, 256), 5)
 
 def medal(kind):
-    stage(512, 512, 2.3); g = gold(.2) if kind != 'locked' else mat('pewter', '#8d86a0', .36, 1, bump=.1, vary=.1)
+    stage(512, 512, 2.3); g = gold(.2) if kind != 'locked' else mat('pewter', '#8d86a0', .5, 1, bump=.1, vary=.1)
     if kind == 'done':                                                         # a stamped wax-seal rosette, all gold
         q = [(r * math.cos(a), r * math.sin(a)) for a in [i / 240 * math.tau for i in range(240)] for r in [.965 + .035 * math.cos(a * 16)]]; o = [shape([q], .26, .08, g)]
         o += [lathe([(.62, .1), (.64, .16), (.68, .18), (.72, .16), (.74, .1)], m=g), lathe([(.73, .13), (.77, .145), (.81, .13)], m=enamel(SEA)), lathe([(.80, .1), (.825, .165), (.85, .1)], m=g), lathe([(0, .16), (.3, .155), (.5, .145), (.64, .125)], m=mat('satin', '#FFC94D', .42, 1, bump=.05, bump_scale=30))]
     else:
         o = [lathe([(.0, -.14), (.9, -.14), (.985, -.08), (1, 0), (.985, .1), (.94, .15), (.88, .15), (.84, .1), (.82, .02), (.70, .02), (.69, .1), (.665, .12), (.64, .1), (.63, .02)], m=g, seg=160)]
         if kind == 'open': o += [lathe([(.69, .05), (.755, .075), (.83, .05)], m=enamel(CORAL)), lathe([(0, .13), (.3, .12), (.5, .09), (.64, .03)], m=enamel(CREAM))]
-        else: o += [lathe([(.69, .04), (.83, .04)], m=mat('slate', '#2b2540', .5)), lathe([(0, -.01), (.5, .0), (.64, .03)], m=mat('slate2', '#4b4266', .4, coat=.5, bump=.05))]
+        else: o += [lathe([(.69, .04), (.83, .04)], m=mat('slate', '#2b2540', .5)), lathe([(0, -.01), (.5, .0), (.64, .03)], m=soft('slate2', '#4b4266'))]
     group(o, (-12, 9, 0)); shot(f'assets/ui/medal-{kind}.webp', (320, 320), 5)
 
 def lock_parts():
@@ -474,17 +474,17 @@ def grow(letters, d, K=90):
     return [(x / K + X0, y / K + Y0) for x, y in max(loops, key=len)[::3]]
 
 def logo():
-    """Every letter is a little vault: brass wall, cream enamel back, glass front, and one bank of sand running through the word."""
+    """Every letter is a little tray with cream walls, and one bank of sand runs through the whole word."""
     H = 2.0; rows = [('SAND', .12), ('BANK', -H - .12)]; s = stage(1640, 1120, 7.6, 96, exposure=-.1); s.render.resolution_percentage = 100 if FINAL else 32
-    g, cr, parts, L = gold(.18), mat('cream', CREAM, .3, coat=1, emit=.4), [], []; pn = pane(None, 0)
+    g, cr, parts, L = soft('wall', '#FFF6E4', .5), mat('cream', '#E9D9BC', .6, emit=.25), [], []
     for r_, (word, y0) in enumerate(rows):
-        m = strata([(y0 + .42, SANDS['violet']), (y0 + .80, SANDS['sea']), (y0 + 1.18, SANDS['coral']), (y0 + 3, SANDS['sun'])], 26, .07, 1.9, .03 * (-1) ** r_, .05)
+        m = strata([(y0 + .42, SANDS['violet']), (y0 + .80, SANDS['sea']), (y0 + 1.18, SANDS['coral']), (y0 + 3, SANDS['sun'])], 26, .07, 1.9, .03 * (-1) ** r_, .05, .3)
         top = lambda x: y0 + 1.50 + .10 * math.sin(x * 1.5 + r_ * 2) + .05 * math.sin(x * 3.7 + 1)
         for G in glyphs(word, H, 0, y0, .16):
-            L.append(G); parts += [shape(G, .1, .02, cr, 0, inset=.02), shape(G, .52, .055, g, .2, rim=True, seg=6), shape(G, .03, .012, pn, .36, inset=.05)]
+            L.append(G); parts += [shape(G, .1, .02, cr, 0, inset=.02), shape(G, .52, .065, g, .2, rim=True, seg=6)]
             sd = weld(shape(G, .3, .04, None, .17, inset=.05)); xs = [i / 40 * 8 - 4 for i in range(41)]; cut = weld(shape([[(-4, y0 - 1), (4, y0 - 1)] + [(x, top(x)) for x in xs[::-1]]], 2, 0, None)); cut.hide_render = True
             b = sd.modifiers.new('b', 'BOOLEAN'); b.object = cut; b.operation = 'INTERSECT'; b.solver = 'EXACT'; k = sd.modifiers.new('v', 'BEVEL'); k.width = .03; k.segments = 3; k.limit_method = 'ANGLE'; k.angle_limit = math.radians(50); put(sd, m, False); parts.append(sd)
-    parts += [shape([grow(L, .2)], .4, .09, mat('ink', INK, .25, coat=1, vary=.05), -.2), shape([grow(L, .3)], .44, .1, g, -.36)]
+    parts += [shape([grow(L, .2)], .4, .09, soft('ink', '#352a47'), -.2), shape([grow(L, .3)], .44, .1, g, -.36)]
     group(parts, (-9, 5, 0)); shot('assets/ui/logo.webp', (1500, 0), 8, .45)
 
 # ---------------------------------------------------------------- app icon

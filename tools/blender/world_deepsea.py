@@ -277,7 +277,7 @@ def add_water(d0=10., L=25.):
     def tex(h): return h.new('ShaderNodeTexImage', h.new('ShaderNodeTexCoord', out=5), image=im, extension='EXTEND', interpolation='Cubic')
     for m in bpy.data.materials:
         if m.name.startswith('_') or not m.node_tree: continue
-        h = N(m); o = h.t.nodes['Material Output']; s = o.inputs[0].links[0].from_socket; d = h.new('ShaderNodeCameraData', out=1); f = h.m('SUBTRACT', 1., h.m('EXPONENT', h.m('DIVIDE', h.m('MAXIMUM', h.m('SUBTRACT', d, d0), 0.), -L))); f = h.m('MULTIPLY', f, h.new('ShaderNodeLightPath'))
+        h = N(m); o = h.t.nodes['Material Output']; s = o.inputs[0].links[0].from_socket; d = h.new('ShaderNodeCameraData', out=1); f = h.m('SUBTRACT', 1., h.m('EXPONENT', h.m('DIVIDE', h.m('MAXIMUM', h.m('SUBTRACT', d, d0), 0.), -L))); f = h.m('MULTIPLY', h.m('MULTIPLY', f, .5 if m.name.startswith(('creamsafe', 'brass', 'gold', 'darkin')) else 1.), h.new('ShaderNodeLightPath'))      # the safe stays clear, it is the landmark
         clear = m.name.startswith(('jelly', 'bubble')); e = h.new('ShaderNodeEmission', tex(h), 1.)
         if clear: mix = s.node; e = h.new('ShaderNodeMixShader', mix.inputs[0].links[0].from_socket, h.new('ShaderNodeBsdfTransparent'), e)
         h.t.links.new(h.new('ShaderNodeMixShader', f, s, e), o.inputs[0])
@@ -346,7 +346,7 @@ def safe(mats):
     for lvl, n, hh in ((.24, 190, .62), (1.15, 90, .3)):
         for k in range(n):
             x, y = r.uniform(-.6, .6), r.uniform(-.55, .4); z = lvl + hh * (1 - (x / .75) ** 2) * (.45 + .55 * (y + .55)) * r.uniform(.75, 1); c = plant(coin, (x, y, z), 1, 0, None, 0, tuple(r.normal(0, .35, 2))); c.parent = root
-        add(box((1.3, .9, hh * .62), (0, .1, lvl + hh * .22), .1, gold))
+        add(box((1.3, .9, hh * .4), (0, .12, lvl + hh * .15), .1, gold))
     return root, coin
 
 def build():
@@ -354,12 +354,12 @@ def build():
     s = scene(SIZE, SIZE, 160, look='AgX - Punchy'); r = s.render; r.resolution_percentage = int(os.environ.get('PCT', 100 if FINAL else 25)); bd = os.environ.get('CROP')
     if bd: r.use_border = True; r.border_min_x, r.border_max_y, r.border_max_x, r.border_min_y = [float(q) if k % 2 == 0 else 1 - float(q) for k, q in enumerate(bd.split(','))]
     c = bpy.data.cameras.new('cam'); o = bpy.data.objects.new('cam', c); bpy.context.collection.objects.link(o)
-    o.location = (0, 0, CZ); o.rotation_euler = (math.pi / 2, 0, 0); c.lens = LENS; c.shift_y = .1; c.clip_end = 900; s.camera = o; c.dof.use_dof = True; c.dof.focus_distance = 14; c.dof.aperture_fstop = .42; s.cycles.max_bounces = 3; s.cycles.transparent_max_bounces = 24; s.cycles.sample_clamp_indirect = 4; s.cycles.adaptive_threshold = .05; s.cycles.adaptive_min_samples = 12
+    o.location = (0, 0, CZ); o.rotation_euler = (math.pi / 2, 0, 0); c.lens = LENS; c.shift_y = .1; c.clip_end = 900; s.camera = o; c.dof.use_dof = True; c.dof.focus_distance = 14; c.dof.aperture_fstop = .9; s.cycles.max_bounces = 3; s.cycles.transparent_max_bounces = 24; s.cycles.sample_clamp_indirect = 4; s.cycles.adaptive_threshold = .05; s.cycles.adaptive_min_samples = 12
     s.cycles.samples = int(os.environ.get('SPP', 48 if FINAL else 14)); r.use_persistent_data = False; R = np.random.default_rng(12)
     # materials
     M = dict(pink=coral('pink', '#8e1f5a', '#ff8fb8', .5, '#ff7fc0'), orange=coral('orange', '#b8351c', '#ffb066', .35, '#ff9a4a'), violet=coral('violet', '#3f2a9a', '#b99bff', .8, '#9d8bff'), teal=coral('tealc', '#0c6a70', '#8dffe6', 1.0, '#4dffd8'), yellow=coral('yellow', '#b97a12', '#ffe98a', .25, '#ffd960'), red=coral('red', '#8c1226', '#ff6a5a', .3, '#ff5a4a'), cream=coral('creamc', '#a87a68', '#fff0dc', .3, '#c8fff0'), blue=coral('bluec', '#12408f', '#6fd0ff', 1.1, '#4fc8ff'), lime=coral('lime', '#3a7a2a', '#d8ff8a', .5, '#b8ff6a'), magenta=coral('magenta', '#7a0f6e', '#ff6ae0', .8, '#ff5ae8'))
     kelpm = coral('kelp', '#1e4a2c', '#9fbf4a', .12, '#9fe070', bump=.2); rock = rockmat('rock'); cliffm = rockmat('cliffrock', '#62808c', '#223750', pinks=.65); sea = sandmat(); marble = stone('marble', '#efe6d6', '#8f8a90', .35); oldm = stone('oldmarble', '#cfd4cc', '#7d8a90', .75, .6)
-    br = brass(); inlay = mat('inlay', '#e0a63c', .3, 1, emit=.3, bump=.1, bump_scale=14); creamE = stone('creamsafe', '#fff0d2', '#efd9ae', .22, .12); N(creamE).set('Roughness', .32); N(creamE).set('Coat Weight', .6); dark = mat('darkin', '#2a1c10', .7); gold = mat('gold', '#ffcd52', .25, 1, emit=.3, bump=.1, bump_scale=10)
+    br = brass(); inlay = mat('inlay', '#e0a63c', .3, 1, emit=.3, bump=.1, bump_scale=14); creamE = stone('creamsafe', '#fff0d2', '#efd9ae', .22, .12); N(creamE).set('Roughness', .32); N(creamE).set('Coat Weight', .6); dark = mat('darkin', '#1a120c', .8); gold = mat('gold', '#ffd638', .25, 1, emit=.22, bump=.1, bump_scale=10)
     # seabed
     n = 440; yy = 2.2 * (150 / 2.2) ** np.linspace(0, 1, n); uu = np.linspace(-1, 1, n); Y, U = np.meshgrid(yy, uu, indexing='ij'); X = U * (Y * .8 + 2); mk((np.stack([X, Y, height(X, Y)], -1).reshape(-1, 3), grid(n, n, False), X.ravel() * 0), sea, 'seabed')
     # library
@@ -399,7 +399,7 @@ def build():
     dr = column(-5.6, 27.5, 2.6, .6, 0); bpy.context.collection.objects[-1]
     # safe on the ledge, gold inside
     root, coin = safe((creamE, br, dark, gold)); p = at(.628, .208, 27.3); root.location = p; root.scale = (1.95,) * 3; root.rotation_euler = (math.radians(5), math.radians(-6), math.radians(-14)); bpy.context.view_layer.update()
-    for q, e, sz in (((0, -.25, .95), 260, .5), ((-.2, -1.3, .8), 160, .6), ((0, -.1, 1.55), 80, .3)): L = light('POINT', tuple(root.matrix_world @ Vector(q)), energy=e, color='#ffc96a', size=sz)
+    for q, e, sz in (((0, -.25, .95), 150, .4), ((-.3, -1.4, .7), 90, .6), ((0, -.1, 1.55), 45, .3)): L = light('POINT', tuple(root.matrix_world @ Vector(q)), energy=e, color='#ffc648', size=sz)
     # little strongbox spilling coins, right of the floor
     for k in range(70):
         a = R.uniform(0, 6.28); q = abs(R.normal(0, .62)); x, y = 4.75 + q * math.cos(a), 11.9 + q * .7 * math.sin(a); plant(coin, (x, y, float(height(np.array([x]), np.array([y]))[0]) + .05 + .18 * math.exp(-q * q * 5) * R.uniform(.2, 1)), 1.15, 0, None, 0, tuple(R.normal(0, .5, 2)))
@@ -454,7 +454,7 @@ def build():
     # gold dust running out of the safe
     gp = []; V, F = ball(5, 6); e = np.array(root.matrix_world @ Vector((-.45, -.85, .22)))
     for k in range(2600): t = R.uniform(0, 1) ** 1.25; w = .03 + .34 * t ** 1.3; gp.append((V * R.uniform(.008, .026) * (1 - .4 * t) + e + [R.normal(0, w) - .5 * t, -.25 - .5 * t + R.normal(0, w * .5), -t * 10 * (.15 + .85 * t)], F, V[:, 2] * 0 + 1))
-    mk(gp, mat('golddust', '#ffc850', .4, emit=8), 'dust').visible_shadow = False
+    mk(gp, mat('golddust', '#ffcf45', .4, emit=7), 'dust').visible_shadow = False
     # water surface seen from below
     sm = bpy.data.materials.new('surface'); h = N(sm); w = h.noise(.22, 3, 1, 'Generated'); tc = h.new('ShaderNodeNewGeometry'); q = h.new('ShaderNodeVectorMath', h.new('ShaderNodeVectorMath', tc, (.10, .16, .1), operation='MULTIPLY'), None, operation='ADD'); nn = h.new('ShaderNodeTexNoise', q, None, 1.1, 4., .55); l = h.m('POWER', h.m('SUBTRACT', 1., h.m('ABSOLUTE', h.m('MULTIPLY', h.m('SUBTRACT', nn, .5), 4.5))), 5.); l = h.m('MAXIMUM', l, 0.); wd = h.new('ShaderNodeVectorMath', h.new('ShaderNodeVectorMath', h.new('ShaderNodeTexCoord', out=5), (SHAFT[0], 1.03, 0), operation='SUBTRACT'), (1.9, 3.4, 0), operation='MULTIPLY'); wl = h.new('ShaderNodeVectorMath', wd, out=1, operation='LENGTH'); mask = h.m('ADD', .03, h.m('EXPONENT', h.m('MULTIPLY', h.m('POWER', wl, 2.), -2.8)))
     h.t.links.new(h.new('ShaderNodeEmission', (.45, 1., .92, 1), h.m('MULTIPLY', h.m('ADD', .15, h.m('MULTIPLY', l, 6.5)), mask)), h.t.nodes['Material Output'].inputs[0]); q = mk((np.array([[-160., 20, 33], [160, 20, 33], [160, 260, 33], [-160, 260, 33]]), np.array([[0, 1, 2, 3]]), np.zeros(4)), sm, 'surface'); q.visible_shadow = q.visible_diffuse = q.visible_glossy = False
@@ -506,9 +506,9 @@ def comp():
     # glow
     hot = np.maximum(a - .55, 0); hot = hot / (1 + hot * .25); a = a + .16 * blur(hot, 9 * px) + .16 * blur(hot, 34 * px) + .12 * blur(hot, 120 * px)
     # darker to the edges and to the bottom, where the pieces lie
-    vg = 1 - .34 * sstep(.38, .80, np.hypot((u - .5) * 1.0, (v - .56) * .95)); a = a * vg[..., None] * (1 - .30 * (1 - sstep(.0, .22, v)))[..., None]
+    vg = 1 - .34 * sstep(.38, .80, np.hypot((u - .5) * 1.0, (v - .56) * .95)); a = .86 * a * vg[..., None] * (1 - .42 * (1 - sstep(.0, .26, v)))[..., None]
     i = bpy.data.images.new('out', n, n, float_buffer=True); i.pixels.foreach_set(np.dstack([a, np.ones((n, n))]).astype('f').ravel()); s = bpy.context.scene; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGB'; s.render.image_settings.color_depth = '8'; s.render.resolution_percentage = 100; tmp = RAW + '_graded.png'; i.save_render(tmp, scene=s)
-    g = np.asarray(Image.open(tmp).convert('RGB')).astype(float) / 255; l = g.mean(-1, keepdims=True); g = np.clip(l + (g - l) * 1.30, 0, 1); g = g * (1 - .42) + .42 * g * g * (3 - 2 * g); g = g ** (1.10, 1.04, 1.03); g = g + r.normal(0, .004, g.shape); im = Image.fromarray((np.clip(g, 0, 1) * 255 + .5).astype('uint8'))
+    g = np.asarray(Image.open(tmp).convert('RGB')).astype(float) / 255; l = g.mean(-1, keepdims=True); g = np.clip(l + (g - l) * 1.30, 0, 1); g = g * (1 - .55) + .55 * g * g * (3 - 2 * g); g = g ** (1.10, 1.04, 1.03); g = g + r.normal(0, .004, g.shape); im = Image.fromarray((np.clip(g, 0, 1) * 255 + .5).astype('uint8'))
     out = os.path.join(ROOT, 'assets/worlds/deepsea.webp') if FINAL else '/tmp/sandbank-test/deepsea.png'; os.makedirs(os.path.dirname(out), exist_ok=True); im.save(out, **({'quality': 90, 'method': 6} if FINAL else {})); print('WROTE', out, im.size, os.path.getsize(out) // 1024, 'kB', flush=True)
 
 if __name__ == '__main__':

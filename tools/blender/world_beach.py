@@ -418,7 +418,7 @@ def crops(s):
     return 1
 
 def main():
-    s = scene(2048, 2048, samples=int(os.environ.get('SAMPLES', 80))); s.cycles.adaptive_threshold = .03; cam = camera((0, 0, EYE), (0, 10, EYE), 35, fstop=2.3, focus=5.0); cam.data.shift_y = HOR - .5; cam.data.dof.aperture_blades = 0
+    s = scene(2048, 2048, samples=int(os.environ.get('SAMPLES', 80))); s.cycles.adaptive_threshold = .03; cam = camera((0, 0, EYE), (0, 10, EYE), 35, fstop=3.0, focus=5.2); cam.data.shift_y = HOR - .5; cam.data.dof.aperture_blades = 0
     sky('#4F9FDC', '#FFDDB4', '#C79A68', .85); light('SUN', SUN * 50, energy=5.2, color='#FFC98E', size=.012); backdrop(); land(); sea(); tops = deck(); stilts(); frisian(); groyne()
     A, B, D = chair('#E4553C', 7), chair('#1E7F8C', 12), chair('#E0A030', 3); keep = []
     for o, x, y, r, t in ((A, -2.75, 7.0, .42, .03), (B, 3.15, 7.9, -.50, -.03), (D, -4.9, 11.6, .5, .02), (B, -3.5, 14.2, .25, -.02), (A, 5.1, 12.2, -.35, .02), (D, 4.3, 15.5, -.2, 0), (A, -6.6, 16.8, .6, 0), (B, 7.6, 17.2, -.6, 0)):
