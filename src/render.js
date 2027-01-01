@@ -131,7 +131,7 @@ void main(){
   oS=vec4(c==8?1.:packed,packed,0,1); if(c==0||c>7)return;
   float v=texelFetch(uV,p,0).r*255.,s=texelFetch(uS,p,0).r*255.,n=0.; for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){ivec2 k=p+ivec2(i,j);if(k.x<0||k.x>=int(R.x)||k.y>=int(R.y)||at(k)>0)n+=.04;}
   bool fly=s>127.,free=fly||(p.y<int(R.y)-1&&at(p+ivec2(0,1))==0); if(fly)s-=128.; float air=max(fly?smoothstep(3.,15.,s):0.,s>4.||free?1.-smoothstep(.45,.8,n):0.); // s: 128 = in the air, plus half its speed
-  int k=(c-1)*3,t=v<79.5?0:v<175.5?1:2; vec3 a=sqrt(mix(uPal[k+t],uPal[k+1],mix(.55,.3,air))*(.965+.07*fract(v*.6180339))); // sand in a heap has been stirred: its tones lie closer together
+  int k=(c-1)*3,t=v<79.5?0:v<175.5?1:2; vec3 a=sqrt(mix(uPal[k+t],uPal[k+1],mix(mix(.10,.55,smoothstep(PR,PR+30.,float(p.y))),.3,air))*(.965+.07*fract(v*.6180339))); // sand in a heap has been stirred: its tones lie closer together. On a ledge of the picture it keeps them
   float gl=texelFetch(uF,p,0).r; oA=vec4(a,1)*(1.-air); oB=vec4(a,1)*air; oS.r=1.-air;
   oF=vec4((texelFetch(uW,p,0).r>0.?1.:0.)*(1.-air),gl*(1.-air),gl,v/255.); // b: glow, also in the air
 }`;
@@ -230,9 +230,10 @@ void main(){
     vec2 top=R-1.; float v=texelFetch(uMixF,ivec2(clamp(r+(F.yz-.5)*1.6,vec2(0),top)),0).a*255.; vec4 f=fine(r+rnd2(v)*83.); f.xyz=(f.xyz-.5)*1.5+.5; vec4 a0=texelFetch(uMixA,ivec2(clamp(r+(f.yz-.5)*3.,vec2(0),top)),0),m=texture(uMixF,vUv);
     float n=(f.x-.5)*.24+(f.w-.5)*.10,al=mix(smoothstep(.27,.43,texture(uQ0,vUv).r+n),smoothstep(.36,.64,s0.a+n*1.6),pk); // no gap where it leans against the picture
     if(al>0.){
-      vec3 c2=s0.rgb/s0.a,c=a0.a>.25?mix(a0.rgb/a0.a,c2,.35):c2; c*=c; c=mix(c,vec3(dot(c,vec3(.3,.55,.15))),.05)*1.07+.008; m.xy/=max(s0.a,.3);
-      vec3 M=texture(uNoise,r/46.).xyz-.5,Q=texture(uNoise,vec2(r.x/260.,r.y/120.)).xyz-.5; vec2 q=big+M.yz*.16+Q.yz*.34; q/=1.+.1*length(q);
-      float up=smoothstep(.72,.10,texture(uQ0,vUv+uSun.xy*2.6/R).r),lit=mix(1.,S.z,mix(.45,.85,smoothstep(PR,PR+40.,r.y)));                  // heaps on the counter lie deeper in the dark
+      vec3 c2=s0.rgb/s0.a,c=a0.a>.25?mix(a0.rgb/a0.a,c2,.35):c2; float deep=smoothstep(PR,PR+40.,r.y); c*=c; c=mix(c,vec3(dot(c,vec3(.3,.55,.15))),.05*deep)*1.07+.008; m.xy/=max(s0.a,.3);
+      vec3 M=texture(uNoise,r/46.).xyz-.5,Q=texture(uNoise,vec2(r.x/260.,r.y/120.)).xyz-.5; vec2 q=big*mix(mix(.25,.8,smoothstep(.8,1.15,ds)),1.,deep)+M.yz*.16+Q.yz*.34*mix(.6,1.,deep); // the picture around it holds it up: a ledge hardly leans away from the sun
+      q/=1.+.1*length(q);
+      float up=smoothstep(.72,.10,texture(uQ0,vUv+uSun.xy*2.6/R).r),lit=mix(1.10+.12*S.z,mix(1.,S.z,.85),deep);                  // on a ledge it lies open in the light, heaps on the counter go deep into the dark
       vec3 s=sand(c,q,lit,sat(1.-S.w*1.15),m.x,glow*1.1+cau*.8*S.z*uTint,f)*(1.+Q.x*.12);
       s+=(c*.50+uTint*.055)*up*(.5+.5*S.z)*(1.-.4*m.x);                                                                                   // the crest in the sun
       s+=uTint*glint(f,r)*.6*S.z;
