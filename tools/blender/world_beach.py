@@ -1,5 +1,5 @@
 """Beach world backdrop: a golden North Sea morning. Writes assets/worlds/beach.webp (2048x2048).
-CROP="x0,x1,y0,y1 ..." (0..1, from the top left) test-renders details at PCT percent."""
+CROP="x0,x1,y0,y1,percent ..." (0..1, from the top left) test-renders details instead."""
 from kit import *
 import numpy as np
 from bpy.types import NodeSocket
@@ -8,7 +8,7 @@ from PIL import ImageFilter
 rng = np.random.default_rng(7)
 Q = 1 if FINAL else float(os.environ.get('Q', .5))      # mesh density
 HOR, EYE, K = .31, 2.2, 35 / 36                         # horizon on screen, eye height, lens / sensor
-SUN = Vector((-.80, .22, .40)).normalized()             # direction towards the sun
+SUN = Vector((-.80, .06, .42)).normalized()             # direction towards the sun
 C = {k: np.array(lin(v)[:3]) for k, v in dict(horizon='#FFC06A', low='#FFDC9E', mid='#A2D6DC', top='#3F97C6').items()}
 
 # ---------------------------------------------------------------- numbers
@@ -102,15 +102,15 @@ def link(t, a, b): t.links.new(a, b)
 def timber(name, dark, light, grey='#B9AFA2', silver=.3, sandy=0, rough=.7):
     """Weathered board: grain along 'g', knots, every board its own tone, sand in the gaps of the grain."""
     m, t, i = new(name, rough=rough); g, v = att(t, 'g', 1), att(t, 'v')
-    a = tex(t, stretch(t, g, (1.3, 26, 26)), 1, 7, .62, .6); b = tex(t, stretch(t, g, (.7, 7, 7)), 1, 3, .5, 1.5)
+    a = tex(t, stretch(t, g, (1.6, 60, 60)), 1, 6, .68, .5); b = tex(t, stretch(t, g, (.7, 9, 9)), 1, 4, .55, 1.6)
     k = nd(t, 'TexVoronoi', Vector=stretch(t, g, (1.1, 8, 8)), Scale=1.); knot = rng_(t, k, .05, .2, 1, 0)
-    f = mth(t, 'ADD', mth(t, 'MULTIPLY', a, .65), mth(t, 'MULTIPLY', b, .35)); c = ramp(t, f, [(.34, dark), (.62, light)])
-    c = mixc(t, mth(t, 'MULTIPLY', rng_(t, b, .35, .7), silver), c, lin(grey)); c = mixc(t, mth(t, 'MULTIPLY', knot, .6), c, lin(dark))
-    c = nd(t, 'HueSaturation', Hue=mth(t, 'ADD', .49, mth(t, 'MULTIPLY', v, .02)), Saturation=mth(t, 'ADD', .8, mth(t, 'MULTIPLY', v, .35)), Value=mth(t, 'ADD', .74, mth(t, 'MULTIPLY', mth(t, 'FRACT', mth(t, 'MULTIPLY', v, 7.3)), .5)), Color=c)
-    h = mth(t, 'SUBTRACT', a, mth(t, 'MULTIPLY', knot, .2)); n = bump(t, h, .55, .012)
+    c = mixc(t, rng_(t, b, .32, .62), lin(dark), lin(light)); c = mixc(t, .55, c, lin(light)); c = mixc(t, mth(t, 'MULTIPLY', rng_(t, tex(t, stretch(t, g, (1.1, 5, 5)), 1, 3), .4, .7), silver), c, lin(grey))
+    c = mixc(t, mth(t, 'MULTIPLY', rng_(t, a, .54, .36), .8), c, lin(dark)); c = mixc(t, mth(t, 'MULTIPLY', knot, .7), c, lin(dark))      # fine dark grain, knots
+    c = nd(t, 'HueSaturation', Hue=mth(t, 'ADD', .497, mth(t, 'MULTIPLY', v, .012)), Saturation=mth(t, 'ADD', .8, mth(t, 'MULTIPLY', v, .35)), Value=mth(t, 'ADD', .74, mth(t, 'MULTIPLY', mth(t, 'FRACT', mth(t, 'MULTIPLY', v, 7.3)), .5)), Color=c)
+    h = mth(t, 'SUBTRACT', a, mth(t, 'MULTIPLY', knot, .2)); n = bump(t, h, .8, .012)
     if sandy:
-        o = obj(t); d = mth(t, 'ADD', tex(t, o, 1.7, 6, .7), mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', .5, a), .5)); up = nd(t, 'SeparateXYZ', i0=nd(t, 'NewGeometry').node.outputs['True Normal']).node.outputs[2]
-        d = mth(t, 'MULTIPLY', mth(t, 'MULTIPLY', rng_(t, d, .5, .72), rng_(t, up, .5, .9)), sandy); c = mixc(t, d, c, lin('#EBCB98'))
+        o = obj(t); d = mth(t, 'ADD', mth(t, 'MULTIPLY', tex(t, o, 1.3, 2), .6), mth(t, 'ADD', mth(t, 'MULTIPLY', tex(t, o, 38, 5, .8), .4), mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', .5, a), .8))); up = nd(t, 'SeparateXYZ', i0=nd(t, 'NewGeometry').node.outputs['True Normal']).node.outputs[2]
+        d = mth(t, 'MULTIPLY', mth(t, 'MULTIPLY', rng_(t, d, .53, .62), rng_(t, up, .5, .9)), mth(t, 'MULTIPLY', sandy, rng_(t, mth(t, 'ABSOLUTE', nd(t, 'SeparateXYZ', i0=o).node.outputs[0]), .5, 1.9, .3, 1))); c = mixc(t, d, c, lin('#F3DDB4'))
         n = bump(t, mth(t, 'MULTIPLY', tex(t, o, 420, 2), d), .5, .004, n)
     link(t, c, i['Base Color']); link(t, n, i['Normal']); link(t, mth(t, 'ADD', rough - .15, mth(t, 'MULTIPLY', a, .3)), i['Roughness']); return m
 def striped(name, c, width=.085, cream='#FFF1D6', axis=0):
@@ -137,7 +137,7 @@ def haze(col='#FFC88A', start=10, k=150, top=.80, strength=.95):
 
 # ---------------------------------------------------------------- sky
 def clouds(W=1600, H=480, D=150):
-    """Cumulus grown from spheres on spheres, lit through a voxel grid. Returns (colour, alpha), rows from the bottom; x -.6...6, z 0...36 in tangents."""
+    """Cumulus grown from spheres on spheres, lit through a voxel grid. Returns (sunlight, alpha), rows from the bottom; x -.6...6, z 0...36 in tangents."""
     px = W / 1.2; d = np.zeros((W, H, D), np.float32); r = np.random.default_rng(int(os.environ.get('SEED', 5)))
     def ball(x, y, z, R, k=1., floor=-99):
         a, b = [int(max(0, q - R)) for q in (x, z, y)], [int(min(n, q + R + 2)) for q, n in ((x, W), (z, H), (y, D))]
@@ -164,38 +164,35 @@ def clouds(W=1600, H=480, D=150):
     for x in range(W):                                     # sweep away from the sun, carrying the shadow along
         e = sum(n3(x, z + 9 * i, y + 5 * i, s * q) * a for i, (s, a) in enumerate([(34, .42), (15, .28), (7, .18), (3.4, .12)]))
         s = np.clip(d[x] * 1.7 - e * 1.02, 0, 1) * np.clip(d[x] * 6, 0, 1); d[x] = s * .34 / q; tau = shift(shift(tau, dz, 0), dy, 1) + d[x]; L[x] = tau
-    sun, shade, glow = np.array([2.9, 2.1, 1.12]), np.array([.42, .58, .76]), np.array([1.1, .78, .42]); col = np.zeros((W, H, 3), np.float32); T = np.ones((W, H), np.float32)
-    up = (z[None] / H)[..., None]
-    for k in range(D):                                     # front to back
-        a = 1 - np.exp(-d[:, :, k]); l = L[:, :, k]; lit = .50 * np.exp(-l * .24) + .32 * np.exp(-l * .05) + .18 * np.exp(-l * .010)
-        c = sun * lit[..., None] + shade * (.50 + .55 * up) + glow * .10 * (1 - up); col += (T * a)[..., None] * c; T *= 1 - a
-    return col.transpose(1, 0, 2), 1 - T.T
+    lit, T = np.zeros((W, H), np.float32), np.ones((W, H), np.float32)
+    for k in range(D): a, l = 1 - np.exp(-d[:, :, k]), L[:, :, k]; lit += T * a * (.50 * np.exp(-l * .24) + .32 * np.exp(-l * .05) + .18 * np.exp(-l * .010)); T *= 1 - a    # front to back
+    return lit.T, 1 - T.T
 def backdrop():
     cache = '/tmp/sandbank-test/beach_clouds.npz'; os.makedirs(os.path.dirname(cache), exist_ok=True)
     if os.path.exists(cache) and not FINAL: z = np.load(cache); c, a = z['c'], z['a']
     else: t = time.time(); c, a = clouds(); np.savez(cache, c=c, a=a); print(f'clouds {time.time() - t:.0f}s')
     H, W = a.shape; z, x = np.meshgrid(np.linspace(0, .36, H), np.linspace(-.6, .6, W), indexing='ij'); t = z[..., None]
     s = lerp(C['horizon'], C['low'], sstep(0, .05, t)); s = lerp(s, C['mid'], sstep(.03, .17, t)); s = lerp(s, C['top'], sstep(.14, .36, t))
-    s = s + np.array([1.5, .98, .36]) * (np.exp(-((x + .72) / .42) ** 2 - ((z - .10) / .2) ** 2))[..., None]     # glow of the sun just outside the frame
+    s = s * (1.1 + .55 * np.exp(-t / .09)); s = s + np.array([3.4, 2.0, .60]) * (np.exp(-((x + .72) / .42) ** 2 - ((z - .10) / .2) ** 2))[..., None]     # glow of the sun just outside the frame
     w = fbm(x * 5 + z * 9, z * 34 - x * 5, 5, 11); w = sstep(.5, .85, w) * sstep(.10, .24, z) * .38; s = lerp(s, np.array([1.25, 1.08, .93]), w[..., None])
-    far = (1 - np.exp(-np.maximum(z, 0) / .032))[..., None]; c = np.where(a[..., None] > 1e-3, c / np.maximum(a, 1e-3)[..., None], 0); c = lerp(C['low'] * 1.02, c, .25 + .75 * far); s = lerp(s, c, (a * (.55 + .45 * far[..., 0]))[..., None])
+    far = (1 - np.exp(-np.maximum(z, 0) / .032))[..., None]; c = (c / np.maximum(a, 1e-3))[..., None] * np.array([3.3, 2.0, .80]) + np.array([.48, .62, .86]) * (.50 + 1.5 * t) + np.array([.11, .078, .042]); c = lerp(C['low'] * 1.6, c, .25 + .75 * far); s = lerp(s, c, (a * (.55 + .45 * far[..., 0]))[..., None])
     im = bpy.data.images.new('sky', W, H, float_buffer=True); im.colorspace_settings.name = 'Linear Rec.709'; im.pixels.foreach_set(np.dstack([s, np.ones_like(a)]).astype(np.float32).ravel()); im.update()
     m, t, i = new('sky'); tx = nd(t, 'TexImage', {'image': im, 'extension': 'EXTEND', 'interpolation': 'Cubic'}, Vector=nd(t, 'TexCoord').node.outputs['UV']); link(t, nd(t, 'Emission', Color=tx, Strength=1), t.nodes['Material Output'].inputs[0])
     Y = 1400; o = mesh('sky', [(-.6 * Y, Y, -8), (.6 * Y, Y, -8), (.6 * Y, Y, .36 * Y), (-.6 * Y, Y, .36 * Y)], [(0, 1, 2, 3)], m); o.data.uv_layers.new().data.foreach_set('uv', [0, 0, 1, 0, 1, 1, 0, 1]); o.visible_diffuse = o.visible_shadow = False
 
 # ---------------------------------------------------------------- land and sea
-SEA = -1.95
+SEA = -1.62
 def shore(x): return 22 + .115 * np.maximum(x - 3, 0) ** 2 + .25 * np.sin(x * .5) + .9 * np.sin(x * .17 + 1)
 def ground(x, y, fine=True):
-    z = lerp(-.11, -1.5, sstep(5.3, 12.5, y)) + np.where(y > 12.5, (SEA + 1.5) * (y - 12.5) / (shore(x) - 12.5), 0); z = np.maximum(z, -4)
+    z = lerp(-.11, -1.18, sstep(5.3, 14.5, y)) + np.where(y > 14.5, (SEA + 1.18) * (y - 14.5) / (shore(x) - 14.5), 0); z = np.maximum(z, -4)
     hill = lambda cx, cy, sx, sy, h: h * np.exp(-((x - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
     z = z + hill(-4.3, 6.6, 1.9, 3, .55) + hill(4.6, 7.4, 2., 3.2, .62) + hill(-8.6, 13.5, 2.6, 4, 1.3) + hill(9.6, 15, 3, 5, 1.5)
     i = shore(x) - y; z = z + 4.4 * sstep(4, 20, i) * sstep(13, 22, x) * (.55 + .6 * fbm(x * .12, y * .12, 3, 5))
     dry = sstep(1, 6, i) * sstep(4.9, 6.5, y); z = z + dry * ((fbm(x * .55, y * .55, 4, 2) - .5) * .34)
-    side = sstep(1.5, 2.5, np.abs(x + .12 * np.sin(y * 3))) * sstep(6.4, 4.6, y); z = z + side * (.07 + .12 * fbm(x * 1.3, y * 1.3, 3, 8))
+    side = sstep(1.35, 2.5, np.abs(x + .12 * np.sin(y * 3))) * sstep(6.4, 4.6, y); z = z + side * (.06 + .24 * fbm(x * 1.5, y * 1.5, 3, 8))
     if fine:                                               # wind ripples, and sand blown over the deck
-        p = sstep(.42, .6, fbm(x * .35, y * .35, 3, 14)) * dry; w = x * 5.2 + y * 6.4 + 5 * fbm(x * .8, y * .8, 3, 9); z = z + p * .011 * (1 - np.abs(np.sin(w * 1.15))) * sstep(26, 12, y)
-        z = z + .006 * (fbm(x * 14, y * 14, 3, 4) - .5) * 2 * dry
+        p = sstep(.42, .6, fbm(x * .35, y * .35, 3, 14)) * dry; w = x * 5.2 + y * 6.4 + 5 * fbm(x * .8, y * .8, 3, 9); z = z + (.25 + .75 * p) * dry * .016 * (1 - np.abs(np.sin(w * 1.15))) * sstep(26, 12, y)
+        z = z + .012 * (fbm(x * 11, y * 11, 4, 4) - .5) * 2 * np.maximum(dry, side * .6)
     return z
 def prints():
     """Two walks across the sand."""
@@ -209,9 +206,9 @@ def land():
         x, y = X[a:b, c:d] - p[0], Y[a:b, c:d] - p[1]; f = (x * t[0] + y * t[1]) / .165; s = (x * -t[1] + y * t[0]) / (.066 * (1 + .25 * f)); q = np.sqrt(np.minimum(f * f + s * s, 9)); Z[a:b, c:d] += -.045 * sstep(1.1, .55, q) + .016 * np.exp(-((q - 1.35) / .3) ** 2)
     d = Y - shore(X) + .9 * (fbm(X * .35, Y * .2, 3, 6) - .5); wet = sstep(-6.5, -1.0, d + 1.6 * (fbm(X * .5, Y * .9, 3, 16) - .5))
     m, t, i = new('sand', rough=.95); o, w = obj(t), att(t, 'v'); a = tex(t, o, .9, 6, .6); b = tex(t, o, 55, 3, .7); g = tex(t, o, 260, 2, .6)
-    c = ramp(t, mth(t, 'ADD', mth(t, 'MULTIPLY', a, .6), mth(t, 'ADD', mth(t, 'MULTIPLY', b, .25), mth(t, 'MULTIPLY', g, .2))), [(.36, '#C99C66'), (.52, '#E6C08A'), (.68, '#F6DDB0')])
+    c = ramp(t, mth(t, 'ADD', mth(t, 'MULTIPLY', a, .6), mth(t, 'ADD', mth(t, 'MULTIPLY', b, .25), mth(t, 'MULTIPLY', g, .2))), [(.38, '#C59A68'), (.50, '#E4C293'), (.62, '#F8E4BF')])
     c = mixc(t, w, c, mixc(t, 1, c, lin('#8F7C68'), 'MULTIPLY')); link(t, c, i['Base Color']); link(t, rng_(t, w, .25, .95, .95, .09), i['Roughness']); link(t, mth(t, 'MULTIPLY', w, .6), i['Coat Weight']); i['Coat Roughness'].default_value = .04
-    link(t, bump(t, mth(t, 'ADD', mth(t, 'MULTIPLY', b, .6), mth(t, 'MULTIPLY', g, .5)), rng_(t, w, .1, .9, .75, .05), .012), i['Normal']); mesh('land', np.dstack([X, Y, Z]), gridf(k, n), m, {'v': wet.ravel()})
+    link(t, bump(t, mth(t, 'ADD', mth(t, 'MULTIPLY', b, .6), mth(t, 'MULTIPLY', g, .5)), rng_(t, w, .1, .9, 1., .05), .022), i['Normal']); mesh('land', np.dstack([X, Y, Z]), gridf(k, n), m, {'v': wet.ravel()})
 def sea():
     N, M = int(900 * Q), int(1500 * Q); u = np.linspace(1 / 17, 1 / 1390, N); Y = 1 / u[:, None] * np.ones((1, M)); X = Y * np.linspace(-.62, .62, M); dY = Y * Y * (u[0] - u[1]); d = Y - shore(X); far = sstep(-1, 9, d); Z = np.zeros_like(X)
     for j in range(26):
@@ -219,13 +216,13 @@ def sea():
     Z *= .12 + .88 * far; foam = np.zeros_like(X); lift = np.zeros_like(X)
     for D0, h, s, cut in ((3.4, .22, 1, .30), (7.6, .42, 2, .36), (13.5, .52, 3, .42), (22, .5, 4, .47), (34, .5, 5, .5)):
         c = D0 + 2.6 * (fbm(X * .09, X * 0 + s * 7, 3, s) - .5) * 2; e = sstep(cut, cut + .2, fbm(X * .11 + 5 * s, X * 0 + s, 3, s + 20)); q = np.clip(d - c, -50, 50); prof = np.where(q < 0, np.exp(-(q / .42) ** 2), np.exp(-(q / 1.5) ** 2)); lift += h * (.35 + .65 * e) * prof
-        foam = np.maximum(foam, e * np.where(q < 0, np.exp(-((q + .12) / (.5 + .3 * s / 3)) ** 2), np.exp(-q / .7)) * 1.15); foam = np.maximum(foam, .58 * e * np.where(q > 0, np.exp(-(q / 3.2) ** 2), np.exp(-(q / .9) ** 2)))
+        foam = np.maximum(foam, e * np.where(q < 0, np.exp(-((q + .12) / (.5 + .3 * s / 3)) ** 2), np.exp(-q / .38)) * 1.1); foam = np.maximum(foam, .56 * e * np.where(q > 0, np.exp(-(q / 2.6) ** 2), np.exp(-(q / .9) ** 2)))
     edge = d + .55 + 1.5 * (fbm(X * .42, X * 0 + 3, 3, 31) - .5) * 2                # lobes of the last wave running up the sand
-    foam = np.maximum(foam, .98 * np.exp(-((edge - .16) / .17) ** 2)); foam = np.maximum(foam, .62 * sstep(0, .3, edge) * sstep(4.5, .5, edge))
+    foam = np.maximum(foam, .98 * np.exp(-((edge - .16) / .17) ** 2)); foam = np.maximum(foam, .58 * sstep(0, .3, edge) * sstep(4.0, .3, edge))
     Z = Z * sstep(0, 3, edge) + lift + .05 * np.clip(foam, 0, 1) * (1 + 2.2 * (fbm(X * 5, Y * 3, 3, 40) - .5)) * sstep(60, 20, Y); G = ground(X, Y, False); Z = np.where(d < 2.5, np.maximum(SEA + Z, G + .012 + .03 * sstep(0, .25, edge)), SEA + Z); Z = np.where(edge < 0, G - .08, Z)
     m, t, i = new('sea', rough=.07); o, f, cr = obj(t), att(t, 'v'), att(t, 'h'); i['IOR'].default_value = 1.33
-    lace = nd(t, 'TexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=nd(t, 'VectorMath', {'operation': 'ADD'}, i0=stretch(t, o, (1, .7, 1)), i1=nd(t, 'TexNoise', Vector=o, Scale=1.3, Detail=4.).node.outputs[1]), Scale=2.1); n = tex(t, o, 3.2, 6, .65)
-    cov = mth(t, 'ADD', f, mth(t, 'SUBTRACT', mth(t, 'MULTIPLY', n, .5), mth(t, 'ADD', .25, mth(t, 'MULTIPLY', rng_(t, lace, 0, .2), .5)))); cov = rng_(t, cov, .30, .48)
+    lace = nd(t, 'TexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=nd(t, 'VectorMath', {'operation': 'ADD'}, i0=stretch(t, o, (1, .7, 1)), i1=nd(t, 'TexNoise', Vector=o, Scale=2.2, Detail=5.).node.outputs[1]), Scale=3.4); n = tex(t, o, 3.2, 6, .65)
+    cov = mth(t, 'ADD', f, mth(t, 'SUBTRACT', mth(t, 'MULTIPLY', n, .5), mth(t, 'ADD', .25, mth(t, 'MULTIPLY', rng_(t, lace, 0, .32), .62)))); cov = rng_(t, cov, .26, .50)
     water = mixc(t, rng_(t, cr, -.1, .5), lin('#1B6A76'), lin('#63B9A9')); deep = rng_(t, nd(t, 'SeparateXYZ', i0=o).node.outputs[1], 22, 90); water = mixc(t, deep, water, lin('#2A7F92')); water = mixc(t, att(t, 's'), water, lin('#9C8A6C'))
     link(t, mixc(t, cov, water, lin('#FFF6E8')), i['Base Color']); link(t, mth(t, 'ADD', .07, mth(t, 'MULTIPLY', cov, .7)), i['Roughness']); i['Subsurface Radius'].default_value = (.5, .6, .6); i['Subsurface Scale'].default_value = .2; link(t, mth(t, 'MULTIPLY', cov, .3), i['Subsurface Weight'])
     rip = tex(t, stretch(t, o, (.55, 1.1, 1)), 2.6, 5, .6, .4); link(t, bump(t, mth(t, 'MULTIPLY', n, cov), .5, .1, bump(t, rip, .45, .09)), i['Normal'])
@@ -233,7 +230,7 @@ def sea():
 
 # ---------------------------------------------------------------- wood
 def deck():
-    w = timber('deckwood', '#7A4E2C', '#D9A468', '#CDBFAB', .45, .55); L, S = [], Bag(); y, p = 2.55, .158
+    w = timber('deckwood', '#5E3D22', '#D2A974', '#CFC8B6', .65, .8); L, S = [], Bag(); y, p = 2.55, .158
     while y < 5.25:
         x0, x1 = -2.22 + rng.normal(0, .03), 2.22 + rng.normal(0, .03); z = -.022 + rng.normal(0, .0025); L.append(((x1 - x0, p - .013, .045), ((x0 + x1) / 2, y, z), (rng.normal(0, .009), rng.normal(0, .0008), rng.normal(0, .0016))))
         for x in (-1.95, -.66, .66, 1.95):
@@ -353,13 +350,13 @@ def tuft(n, hmin, hmax, spread, m, ears=0, seg=9):
         k = rng.integers(n); hk = hmax * rng.uniform(1.0, 1.25); p = curve([(b[k, 0], b[k, 1], 0), (b[k, 0] + .06 * hk, b[k, 1], hk * .55), (b[k, 0] + .24 * hk, b[k, 1] + .02, hk)], 16); rr = np.r_[np.full(11, .0025), .006, .009, .009, .006, .0]; e, g = tube(p, rr, 6, (0, 1, 0)); F = np.vstack([F, g + len(V)]); V = np.vstack([V, e.reshape(-1, 3)]); v = np.r_[v, np.full(96, .95)]; hh = np.r_[hh, np.full(96, 1.)]
     return mesh('tuft', V, F, m, {'v': v, 'h': hh}, loc=(0, -70, 0))
 def plants(keep):
-    m = grassy('marram', '#6E8B3D', '#A9B45A', '#DDBE7C'); big = [tuft(190, .45, 1.0, .13, m, 7) for _ in range(5)]; small = [tuft(90, .3, .75, .12, m, 3) for _ in range(4)]; far = [tuft(60, .4, .9, .3, m, 0, 5) for _ in range(3)]; n = 0
+    m = grassy('marram', '#5F8240', '#A8B65C', '#D9C48A'); big = [tuft(230, .40, 1.0, .14, m, 3) for _ in range(5)]; small = [tuft(100, .3, .75, .13, m, 1) for _ in range(4)]; far = [tuft(60, .4, .9, .3, m, 0, 5) for _ in range(3)]; n = 0
     for x, y, s in ((-2.45, 4.75, .80), (-2.62, 5.15, .95), (-2.95, 5.5, 1.05), (-2.38, 4.35, .55), (2.5, 4.9, .85), (2.72, 5.3, 1.0), (3.0, 5.65, 1.05), (2.42, 4.5, .55), (-3.35, 5.9, 1.0), (3.45, 6.1, 1.0)): copy(big[n % 5], (x, y, float(ground(np.array(x), np.array(y)))), rng.normal(0, .5), s, (0, .05)); n += 1
     for _ in range(9000):
         y = 1 / rng.uniform(1 / 30, 1 / 5.4); x = rng.uniform(-.68, .68) * y; i = shore(x) - y
         if abs(x) < 2.5 or i < 6: continue
         d = math.exp(-((x + 4.6) / 1.7) ** 2 - ((y - 7.6) / 3.4) ** 2) + math.exp(-((x - 5.0) / 1.8) ** 2 - ((y - 8.6) / 3.6) ** 2) + 1.2 * math.exp(-((x + 8.8) / 2.5) ** 2 - ((y - 13.5) / 3.6) ** 2) + 1.2 * math.exp(-((x - 9.8) / 2.9) ** 2 - ((y - 15) / 4.6) ** 2)
-        if rng.random() > d * sstep(.40, .62, float(fbm(np.array(x * .8), np.array(y * .8), 3, 50))) * .5 or any(math.hypot(x - a, (y - b) * .7) < r for a, b, r in keep): continue
+        if rng.random() > d * sstep(.40, .62, float(fbm(np.array(x * .8), np.array(y * .8), 3, 50))) * .8 or any(math.hypot(x - a, (y - b) * .7) < r for a, b, r in keep): continue
         copy((big if y < 11 else small)[rng.integers(4)], (x, y, float(ground(np.array(x), np.array(y)))), rng.normal(0, .6), rng.uniform(.6, 1.05), (0, .06)); n += 1
     for _ in range(5000):                                  # headland
         y = rng.uniform(45, 120); x = rng.uniform(.30, .60) * y; i = shore(x) - y
@@ -413,18 +410,19 @@ def grade(path):
 
 def crops(s):
     if FINAL or not os.environ.get('CROP'): return 0
-    r = s.render; r.use_border = r.use_crop_to_border = True; r.resolution_percentage = int(os.environ.get('PCT', 75))
-    for n, q in enumerate(os.environ['CROP'].split()): a, b, c, d = map(float, q.split(',')); r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = a, b, 1 - d, 1 - c; p = render(f'assets/worlds/beach-{n}.webp'); grade(p).save(p)
+    r = s.render; r.use_border = r.use_crop_to_border = True; 
+    for n, q in enumerate(os.environ['CROP'].split()):
+        a, b, c, d, *e = map(float, q.split(',')); r.resolution_percentage = int(e[0]) if e else 75; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = a, b, 1 - d, 1 - c; p = render(f'assets/worlds/beach-{n}.webp'); grade(p).save(p)
     return 1
 
 def main():
-    s = scene(2048, 2048, samples=int(os.environ.get('SAMPLES', 160)), exposure=.0); s.cycles.adaptive_threshold = .02; cam = camera((0, 0, EYE), (0, 10, EYE), 35, fstop=2.0, focus=6.2); cam.data.shift_y = HOR - .5; cam.data.dof.aperture_blades = 0
-    sky('#5FA6D6', '#FFD9AE', '#C79A68', .80); light('SUN', SUN * 50, energy=5.2, color='#FFBE7A', size=.012); backdrop(); land(); sea(); tops = deck(); stilts(); frisian(); groyne()
+    s = scene(2048, 2048, samples=int(os.environ.get('SAMPLES', 80))); s.cycles.adaptive_threshold = .03; cam = camera((0, 0, EYE), (0, 10, EYE), 35, fstop=2.3, focus=5.0); cam.data.shift_y = HOR - .5; cam.data.dof.aperture_blades = 0
+    sky('#4F9FDC', '#FFDDB4', '#C79A68', .85); light('SUN', SUN * 50, energy=5.2, color='#FFC98E', size=.012); backdrop(); land(); sea(); tops = deck(); stilts(); frisian(); groyne()
     A, B, D = chair('#E4553C', 7), chair('#1E7F8C', 12), chair('#E0A030', 3); keep = []
     for o, x, y, r, t in ((A, -2.75, 7.0, .42, .03), (B, 3.15, 7.9, -.50, -.03), (D, -4.9, 11.6, .5, .02), (B, -3.5, 14.2, .25, -.02), (A, 5.1, 12.2, -.35, .02), (D, 4.3, 15.5, -.2, 0), (A, -6.6, 16.8, .6, 0), (B, 7.6, 17.2, -.6, 0)):
         copy(o, (x, y, float(ground(np.array(x), np.array(y), False)) - .05), r, 1, (0, t)); keep.append((x, y - .5, 1.0))
     for o in (A, B, D): bpy.data.objects.remove(o)
-    plants(keep + [(2.25, 8.35, .9)]); t = tops[-1][0]; gull((t[0] - .01, t[1], t[2] + .155), .35, 1.0); flying((-3.6, 15, 5.2), .5, 1.1); flying((-5.6, 19, 5.3), .2, 1.1, -.2, .2); flying((-2.2, 24, 7.0), .7, 1.1, .3, .45); toys(); sails(); kite((-7.3, 22, 5.9), (-5.9, 17, -.6), 1.15); haze()
+    plants(keep + [(2.25, 8.35, .9)]); t = tops[-1][0]; gull((t[0] - .01, t[1], t[2] + .155), .35, 1.0); flying((-2.3, 14, 4.9), .5, 1.0); flying((6.3, 19, 5.3), 2.6, 1.1, -.2, .2); flying((-2.0, 24, 6.6), .7, 1.0, .3, .45); toys(); sails(); kite((-7.3, 22, 5.9), (-5.9, 17, -.6), 1.15); haze()
     if not crops(s): p = render('assets/worlds/beach.webp'); grade(p).save(p, **({'quality': 90, 'method': 6} if FINAL else {}))
 if __name__ == '__main__':
     main()

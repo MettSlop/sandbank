@@ -1,8 +1,13 @@
 # Sandbank
 
-A falling-sand puzzle for the phone. Pinch, a crab, runs a savings bank on the beach where sand is money.
-You drop blocks of coloured sand into a glass vault. They burst into grains and flow. When one colour touches the left AND
-the right wall in one connected vein, the transfer clears and the vein vanishes. Free, no ads, no timers, no sound.
+Pinch, a crab, runs a savings bank on the beach where sand is money. Customers bring in pictures made of coloured sand.
+You rub a picture away with your finger, the sand streams down the front of it and pours into beach buckets of the same colour.
+Behind it hides a second picture, and you rub that one away too. Free, no ads, no timers, no sound.
+
+**The puzzle:** 3-4 buckets stand ready, each with a queue behind it. A stroke takes only the colour it started on. Sand without
+a matching bucket waits on the counter at the vault's floor; when its bucket arrives it pours in. If the counter overflows, it's
+over. So: which colour now, which bucket will that bring, and is it worth digging through to what's behind?
+It should feel wonderful to wreck the picture, even if you never think about any of this.
 
 Everything is original: own name, characters, look, levels, jokes. Nothing borrowed from an existing game.
 
@@ -14,18 +19,22 @@ All art is made in Blender (Cycles) and shipped as WebP. Dry, friendly bank humo
 Brass #C9973F, cream #FFF3DC, ink #2B2138, sea #1E7F8C, coral #F2644B.
 Sand colours are bright and far apart in hue AND lightness; the vault's inside is dark (#1d1a2b-ish) so they glow.
 
+## Sand
+The heart of the game. It should look like real, fine, dry sand you want to run your fingers through: soft and velvety from
+afar, thousands of tiny grains up close. Not gravel, not beads, no outlines. Falling sand is a silky curtain.
+
 ## Worlds (12 levels each, then an endless mode)
 | id | place | light | what's new |
 |---|---|---|---|
-| beach | North Sea beach, wicker beach chairs, dune grass | golden morning | treasures to bring down |
-| harbour | small harbour, lighthouse, crates, nets | pink dusk, lamps on | wet sand: sticks until something clears next to it; two-colour pieces |
-| desert | dunes, arches, cacti, a tiny bank tent | white-hot to orange | pegs and funnels inside the vault, gusts of wind |
-| deepsea | sea floor, corals, sunken safe, light shafts | teal, glowing | grey silt that only erodes; slow falling |
+| beach | North Sea beach, wicker beach chairs, dune grass | golden morning | the basics, then a hidden second picture, then treasures buried in it |
+| harbour | small harbour, lighthouse, crates, nets | pink dusk, lamps on | wet sand that needs two rubs, buckets chained until others are full |
+| desert | dunes, arches, cacti, a tiny bank tent | white-hot to orange | brass pegs and funnels the sand runs over, buckets that hide their colour until they arrive |
+| deepsea | sea floor, corals, sunken safe, light shafts | teal, glowing | three pictures deep, slow falling |
 | moon | moon dust, little lander made of a safe, blue planet above | black sky, hard sun | low gravity, everything together |
 
 ## Screen
-Portrait phone first (390x844), desktop too. Top: goals. Under it Pinch, sitting on the vault's top edge.
-Middle: the vault. Bottom: three pieces to drag, three tools (Pinch, Tilt, Swap), all free and charged by clearing.
+Portrait phone first (390x844), desktop too. Top: progress. Under it Pinch, sitting on the vault's top edge.
+Middle: the vault with the picture. Bottom: the buckets with the next ones behind them, and three free tools.
 
 ## The rest is up to you
 Static files, no libraries, no sound. Everything above is a starting point: if you have a better idea, do it.

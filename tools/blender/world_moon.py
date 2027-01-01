@@ -3,6 +3,7 @@ Pinch's furthest branch: a bank safe on gold foil legs, a landing pad for the va
   tools/blender/run.sh tools/blender/world_moon.py                      whole picture, small
   CROP=.0,.3,.25,.55 tools/blender/run.sh tools/blender/world_moon.py   full-size detail of one area (fractions, from the top left)
   FINAL=1 tools/blender/run.sh tools/blender/world_moon.py              the real thing
+Add 'grade' to redo only the sky and the colours on the last render of that kind, 'planet' to render the planet again.
 Screen positions are fractions of the picture, from the top left: at(x, y) gives the spot on the ground seen there."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
@@ -50,14 +51,14 @@ PAD, PAD_R, PAD_Z = np.array([0, 9.2]), 2.2, .17
 LANDER, LANDER_YAW, LANDER_S = np.array([-3.5, 12.2]), math.radians(30), 1.06
 CHAIR, CHAIR_YAW = np.array([3.72, 11.3]), math.radians(-10)
 PARASOL = np.array([4.15, 12.6])
-CASTLE = np.array([2.36, 11.25])
+CASTLE = np.array([2.62, 10.35])
 
 def feet():
     for k in range(4):
         a = LANDER_YAW + math.pi / 4 + k * math.pi / 2; yield LANDER + np.array([math.cos(a), math.sin(a)]) * 1.5 * LANDER_S
 
-CRATERS = [(*at(.80, .625), 1.9, .42), (*at(.335, .590), 2.6, .55), (*at(.60, .535), 6.5, .9), (*at(.03, .60), 2.0, .5), (*at(.10, .885), .62, .17), (*at(.93, .87), .78, .2),
-           (*at(.965, .575), 3.2, .7), (*at(.20, .525), 6, 1.2), (*at(.44, .625), .8, .16), (*at(.235, .955), .26, .07), (*at(.71, .955), .2, .05), (*at(.62, .61), .5, .1), (*at(.80, .505), 12, 2.0), (23, 74, 2.6, .8), (28, 80, 1.5, .5), (34, 86, 3.2, .9), (-14, 70, 1.7, .6), (-22, 72, 3.0, 1.0), (9, 88, 4, .8)]
+CRATERS = [(*at(.785, .622), 1.9, .62), (*at(.325, .600), 2.3, .75), (*at(.60, .535), 6.5, .9), (*at(.03, .60), 2.0, .5), (*at(.10, .885), .62, .22), (*at(.93, .885), .74, .25),
+           (*at(.965, .575), 3.2, .95), (*at(.20, .525), 6, 1.2), (*at(.44, .625), .8, .16), (*at(.235, .955), .26, .07), (*at(.71, .955), .2, .05), (*at(.62, .61), .5, .1), (*at(.80, .505), 12, 2.0), (23, 74, 2.6, .8), (28, 80, 1.5, .5), (34, 86, 3.2, .9), (-14, 70, 1.7, .6), (-22, 72, 3.0, 1.0), (9, 88, 4, .8)]
 for _ in range(150):
     d = 5.5 * math.exp(rng.random() * 2.9); x = (rng.random() - .5) * 1.1 * d / F; r = min(.05 * (1 - rng.random()) ** -.75, .8) * (1 + d / 30)
     if all(np.hypot(x - p[0], d - p[1]) > q + r * 1.3 for p, q in ((PAD, 2.5), (LANDER, 2.2), (CHAIR, 1.3), (PARASOL, .5), (CASTLE, .9))): CRATERS.append((x, d, r, r * .2))
@@ -65,7 +66,7 @@ for _ in range(150):
 HILLS = [(-19, 78, 12, 8.2), (-35, 95, 13, 10.5), (-7, 120, 15, 5.2), (11, 130, 20, 6.2), (26, 84, 13, 9.6), (41, 100, 15, 12.5), (17, 62, 8, 3.6), (-52, 120, 16, 12)]
 
 def ground(x, y, fine=True):
-    x, y = np.asarray(x, float), np.asarray(y, float)
+    x, y = np.asarray(x, np.float32), np.asarray(y, np.float32)
     far = lambda p, a, b: smooth(a, b, np.hypot(x - p[0], y - p[1]))
     calm = far(PAD, 2.3, 4.6) * (.3 + .7 * far(LANDER, 1.5, 3.5)) * (.35 + .65 * far(CHAIR, .9, 2.6))
     z = calm * (.30 * fbm(x / 9, y / 9, 2, 1) + .11 * fbm(x / 2.6, y / 2.6, 2, 5)) + .022 * (.35 + .65 * calm) * fbm(x / .8, y / .8, 2, 9)
@@ -74,17 +75,19 @@ def ground(x, y, fine=True):
         z += near * (.0075 * fbm(x / .19, y / .19, 3, 21) + .006 * np.maximum(0, fbm(x / .11, y / .11, 2, 31) - .35))
     wob = 1 + .07 * fbm(x / 1.1, y / 1.1, 3, 40)
     for cx, cy, r, dep in CRATERS:
-        m = np.abs(y - cy) < r * 3.2
-        if not m.any(): continue
-        if m.ndim == 2: rows = np.where(m.any(1))[0]; sl = slice(rows[0], rows[-1] + 1)
+        if x.ndim == 2:                                                # a fan-shaped grid: only touch the part near this crater
+            i0, i1 = np.searchsorted(y[:, 0], (cy - 3.2 * r, cy + 3.2 * r))
+            if i1 - i0 < 2: continue
+            s_ = x[0] / y[0, 0]; a = np.array([(cx + e * 3.2 * r) / max(d, 1e-3) for e in (-1, 1) for d in (y[i0, 0], y[i1 - 1, 0])]); j0, j1 = np.searchsorted(s_, (a.min(), a.max())); sl = np.s_[i0:i1, j0:j1]
+            if j1 - j0 < 2: continue
         else: sl = ...
         t = np.hypot(x[sl] - cx, y[sl] - cy) / r * (1 + (wob[sl] - 1) * 1.0 + .05 * np.sin(3 * np.arctan2(y[sl] - cy, x[sl] - cx) + cx))
         bowl = -dep * (1 - np.clip(t, 0, 1) ** 2.4); rim = .30 * dep * np.where(t < 1, np.exp(-((t - 1) / .16) ** 2), np.exp(-(t - 1) * 2.6))
         z[sl] += bowl + rim * (1 - smooth(2.2, 3.2, t)) if z.ndim else bowl + rim
     hz = 0
     for cx, cy, r, h in HILLS:
-        t = np.hypot(x - cx, (y - cy) * .8) / r; hz = np.maximum(hz, h * np.exp(-t ** 2 * 1.1)) + .12 * np.minimum(hz, h * np.exp(-t ** 2 * 1.1))
-    if np.max(y) > 35: z = z + hz * (1 + .10 * fbm(x / 8, y / 8, 4, 60, .42)) + smooth(30, 60, y) * .35 * fbm(x / 6, y / 6, 4, 70)
+        hz = hz + (h * np.exp(-1.1 * (np.hypot(x - cx, (y - cy) * .8) / r) ** 2)) ** 3
+    if np.max(y) > 35: z = z + np.cbrt(hz) * (1 + .09 * fbm(x / 9, y / 9, 3, 60, .4)) + smooth(30, 60, y) * .30 * fbm(x / 7, y / 7, 3, 70)
     # dust piled up against the pad and the feet
     r = np.hypot(x - PAD[0], y - PAD[1]); a = np.arctan2(y - PAD[1], x - PAD[0])
     drift = .5 + .5 * np.sin(a * 2 + 2.2) + .6 * fbm(x / .7, y / .7, 3, 80)
@@ -94,7 +97,7 @@ def ground(x, y, fine=True):
 
 def spot(p, up=0): return Vector((p[0], p[1], float(ground(np.array([p[0]]), np.array([p[1]]), False)[0]) + up))
 
-def walk(pts, step=.40):
+def walk(pts, step=.47):
     """A smooth path through screen points, as evenly spaced (x, y, direction)."""
     p = np.array([at(*q) for q in pts]); p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); o = []
     for i in range(1, len(p) - 2):
@@ -103,9 +106,9 @@ def walk(pts, step=.40):
     o = np.vstack(o); s = np.r_[0, np.cumsum(np.hypot(*np.diff(o, axis=0).T))]; q = np.arange(0, s[-1], step)
     x, y = np.interp(q, s, o[:, 0]), np.interp(q, s, o[:, 1]); return list(zip(x, y, np.arctan2(np.gradient(y), np.gradient(x))))
 
-WALKS = [walk([(.235, .752), (.255, .82), (.33, .915), (.45, .958), (.58, .957), (.70, .915), (.775, .82), (.815, .765)]),
-         walk([(.90, .735), (.965, .70), (.93, .655), (.86, .642), (.775, .665), (.70, .655), (.655, .60)], .42),
-         walk([(.13, .76), (.07, .83), (-.02, .88)])]
+WALKS = [walk([(.19, .757), (.163, .80), (.17, .86), (.25, .925), (.38, .962), (.55, .965), (.70, .935), (.82, .875), (.885, .81), (.90, .765)]),
+         walk([(.90, .735), (.965, .70), (.93, .655), (.86, .642), (.775, .665), (.70, .655), (.655, .60)], .50),
+         walk([(.10, .78), (.05, .83), (-.03, .87)])]
 
 def steps():
     """Where each pointed crab toe went in: x, y, direction, length, width."""
@@ -113,9 +116,9 @@ def steps():
         for i, (x, y, a) in enumerate(w):
             for side in (-1, 1):
                 for k in range(4):
-                    along = (k - 1.5) * .078 + rng.normal(0, .008) + (i % 2) * .02 * side; out = .20 + .06 * (1 - abs(k - 1.5) / 1.5) + rng.normal(0, .008)
+                    along = (k - 1.5) * .094 + rng.normal(0, .008) + (i % 2) * .02 * side; out = .18 + .07 * (1 - abs(k - 1.5) / 1.5) + rng.normal(0, .008)
                     yield (x + math.cos(a) * along - math.sin(a) * out * side, y + math.sin(a) * along + math.cos(a) * out * side,
-                           a + side * (math.pi / 2 + (1.5 - k) * .38), rng.uniform(.085, .11), rng.uniform(.024, .031))
+                           a + side * (math.pi / 2 + (1.5 - k) * .38), rng.uniform(.050, .064), rng.uniform(.019, .024))
 
 def dust_material():
     m = bpy.data.materials.new('dust'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']
@@ -137,14 +140,18 @@ def terrain(m):
     q = 1 if FINAL or CROP else 2.2                                     # one vertex per ~1.4 final pixels
     d, D = 4.6, []
     while d < 260: D.append(d); d += min(1.5 * q * d * d / (F * EYE * SIZE), .0030 * q * d)
-    D = np.array(D); S = np.linspace(-.64, .60, int(1900 / q)) ; X = D[:, None] * S; Y = np.repeat(D[:, None], len(S), 1); Z = ground(X, Y)
+    D = np.array(D); S = np.linspace(-.60, .62, int(1900 / q))
+    if CROP:                                                            # details only need the ground around them
+        S = S[(S > (CROP[0] - .58) / F) & (S < (CROP[2] - .36) / F)]; far = CROP[1] < HORIZON + .05; D = D[(D > F * EYE / max(.02, CROP[3] + .06 - HORIZON)) & (far | (D < F * EYE / max(.01, CROP[1] - .07 - HORIZON)))]
+    X = D[:, None] * S; Y = np.repeat(D[:, None], len(S), 1); Z = ground(X, Y)
+    pit, lip = np.zeros_like(Z), np.zeros_like(Z)
     for px, py, a, L, W in steps():
         i0, i1 = np.searchsorted(D, (py - .15, py + .15)); j0, j1 = np.searchsorted(S, ((px - .15) / py, (px + .15) / py))
         if i1 <= i0 or j1 <= j0: continue
         x, y = X[i0:i1, j0:j1] - px, Y[i0:i1, j0:j1] - py; u, v = x * math.cos(a) + y * math.sin(a), -x * math.sin(a) + y * math.cos(a)
         t = np.sqrt((u / L) ** 2 + (v / (W * (1.25 - .75 * np.clip(u / L, -1, 1)))) ** 2)   # teardrop
-        Z[i0:i1, j0:j1] += -.055 * np.exp(-t ** 2.5 * .9) + .016 * np.exp(-((t - 1.55) / .42) ** 2)
-    k = 9 / q; tone = (Z - blur(Z, k)) / (D[:, None] * .0036 * k); tone = .42 + np.clip(tone, -1, 1) * .55
+        c = np.s_[i0:i1, j0:j1]; pit[c] = np.maximum(pit[c], np.exp(-t ** 2.5 * .7)); lip[c] = np.maximum(lip[c], np.exp(-((t - 1.75) / .5) ** 2))
+    Z += .011 * lip * (1 - pit) - .040 * pit; k = 9 / q; tone = (Z - blur(Z, k)) / (D[:, None] * .0036 * k); tone = .42 + np.clip(tone, -1, 1) * .55
     # the landing blew the fine grey dust away in streaks
     a = np.arctan2(Y - LANDER[1], X - LANDER[0]); r = np.hypot(X - LANDER[0], Y - LANDER[1]); tone += .16 * np.exp(-(r / 3.2) ** 2) * (.4 + perlin(a * 9, r * .25, 90))
     tone -= .05 * smooth(40, 120, Y)
@@ -225,7 +232,7 @@ def wedge(r0, r1, a0, a1, z0, z1, m, bevel=.012):
 def landing_pad():
     br = dusty(brass(), .25); cream = [dusty(mat('padcream%d' % i, c, .42, coat=.35, bump=.12, bump_scale=9, vary=.06), .52) for i, c in enumerate(('#EBDDC0', '#DCCBAA'))]
     teal, coral, dark = dusty(mat('padteal', '#1B6672', .4, coat=.4, vary=.12), .5), dusty(mat('padcoral', '#DE5A42', .45, coat=.3, vary=.1), .42), mat('groove', '#3A3340', .9)
-    bulb = mat('bulb', '#FFC46B', .3, emit=9); R = PAD_R
+    bulb = mat('bulb', '#FFC46B', .3, emit=14); R = PAD_R
     with group((PAD[0], PAD[1], 0)):
         lathe([(.001, PAD_Z - .03), (R - .04, PAD_Z - .03), (R - .04, -.2)], m=dark)
         lathe([(R - .05, PAD_Z - .05), (R + .005, PAD_Z - .05), (R + .03, PAD_Z - .07), (R + .03, -.02), (R + .06, -.05), (R + .06, -.3)], m=cream[1], seg=160)
@@ -266,7 +273,7 @@ def lander():
         inside = [((.02, 1.1, 1.22), (-.63, -.05, Z)), ((.02, 1.1, 1.22), (.63, -.05, Z)), ((1.28, .02, 1.22), (0, .33, Z)), ((1.28, 1.1, .02), (0, -.05, Z + .6)), ((1.28, 1.1, .02), (0, -.05, Z - .6)), ((1.26, .8, .03), (0, .0, Z + .02))]
         for s, p in inside: box(s, p, 0, inner)
         for x, c, h in ((-.47, '#FFC21A', .2), (-.25, '#F2644B', .27), (-.02, '#2FB6A8', .17)):
-            for zz in (Z + .035, Z - .59): lathe([(.001, 0), (.09, 0), (.095, .02), (.095, h), (.06, h + .05), (.001, h + .055)], (x, -.25, zz), mat('jar' + c, c, .6, emit=.25), 24)
+            for zz in (Z + .035, Z - .59): lathe([(.001, 0), (.075, 0), (.08, .02), (.08, h), (.055, h + .04)], (x, -.25, zz), mat('jar' + c, c, .25, coat=1, emit=.2), 24); lathe([(.06, h + .035), (.065, h + .04), (.065, h + .085), (.055, h + .095), (.001, h + .095)], (x, -.25, zz), br, 24)
         l = light('POINT', (.1, -.1, Z + .35), energy=42, color='#FFAE57', size=.12); l = light('POINT', (.1, -.15, Z - .25), energy=26, color='#FFAE57', size=.12)
         y = -D / 2
         for x0, z0, x1, z1 in ((-.66, .63, .66, .63), (-.66, -.63, .66, -.63), (-.66, -.63, -.66, .63), (.66, -.63, .66, .63)): box((abs(x1 - x0) + .06, .05, abs(z1 - z0) + .06), ((x0 + x1) / 2, y - .005, Z + (z0 + z1) / 2), .015, br)
@@ -339,7 +346,11 @@ def deck_chair():
         fabric(P, [(j // 4) % 2 for j in range(44)], c)
         for (y, z), d in ((A, -.02), (B, -.02)): rod([(-.375, y, z + d), (.375, y, z + d)], .034, mat('hem', '#EE5B42', .85))
         # a small pillow
-        o = ball((0, .50, 1.13), .2, mat('pillow', '#1E8C98', .8, bump=.3, bump_scale=90, sheen=.3), (1.45, .42, .75)); o.rotation_euler = (math.radians(-35), 0, .04)
+        u, v = np.meshgrid(np.linspace(-1, 1, 33), np.linspace(-1, 1, 25)); q = .085 * ((1 - u ** 4) * (1 - v ** 4)).clip(0) ** .45 * (1 + .10 * fbm(u * 2.5, v * 2.5, 2, 8)); X = u * .29 * (1 - .07 * (1 - v ** 2)); Y = v * .155 * (1 - .12 * (1 - u ** 2))
+        cushion = mat('pillow', '#1E8C98', .8, bump=.25, bump_scale=110, sheen=.3)
+        with group((0, .445, 1.165), (math.radians(47), 0, .05)):
+            for e in (1, -1): mesh(np.stack([X, Y, e * q], -1).reshape(-1, 3), [(i * 33 + j, i * 33 + j + 1, i * 33 + j + 34, i * 33 + j + 33)[::e] for i in range(24) for j in range(32)], cushion)
+            E = [(0, j) for j in range(33)] + [(i, 32) for i in range(1, 25)] + [(24, j) for j in range(31, -1, -1)] + [(i, 0) for i in range(23, 0, -1)]; rod([(X[i, j], Y[i, j], 0) for i, j in E], .009, mat('piping', '#F7EAD0', .7), cyclic=True)
 
 def parasol():
     c, br, w = cloth('shade', '#F7EAD0', '#EE5B42', .35), brass(), mat('pole', '#F3E4C6', .35, coat=.6)
@@ -419,12 +430,12 @@ def planet():
     o = lathe([(max(1e-4, math.sin(t)), -math.cos(t)) for t in np.linspace(0, math.pi, 181)], m=m, seg=360); o.rotation_euler = (.35, .41, 1.2); return shoot('/tmp/sandbank-test/moon-planet.tmp.png')
 
 def moon():
-    s = scene(SIZE, SIZE, 200, True, exposure=.0); s.cycles.adaptive_threshold = .012; s.cycles.max_bounces = 7
-    cam = camera((0, 0, EYE), (0, 10, EYE), LENS, fstop=1.25, focus=10.6); cam.data.shift_y = HORIZON - .5
-    sky('#0B1030', '#1A1838', '#3A3440', .55)
-    light('SUN', (0, 0, 0), -SUN, 5.4, '#FFEBCF', .012)
-    planetshine = light('AREA', (6, 30, 26), (0, 10, 0), 2600, '#5F9BFF', 16); planetshine.visible_camera = False
-    soft = light('AREA', (-14, 2, 9), (-2, 11, 1), 260, '#8E8BFF', 9); soft.visible_camera = False
+    s = scene(SIZE, SIZE, int(os.environ.get('SAMPLES', 200)), True); s.cycles.adaptive_threshold = .012; s.cycles.max_bounces = 7
+    cam = camera((0, 0, EYE), (0, 10, EYE), LENS, fstop=1.6, focus=10.6); cam.data.shift_y = HORIZON - .5
+    sky('#0B1030', '#1A1838', '#3A3440', .36)
+    light('SUN', (0, 0, 0), -SUN, 6.3, '#FFE6C4', .012)
+    planetshine = light('AREA', (6, 30, 26), (0, 10, 0), 1900, '#5F9BFF', 16); planetshine.visible_camera = False
+    soft = light('AREA', (-14, 2, 9), (-2, 11, 1), 190, '#8E8BFF', 9); soft.visible_camera = False
     d = dust_material(); terrain(d); rocks(d); landing_pad(); lander(); deck_chair(); parasol(); castle(d)
     os.makedirs('/tmp/sandbank-test', exist_ok=True); return shoot('/tmp/sandbank-test/moon-main.tmp.png', CROP)
 
@@ -458,6 +469,7 @@ def develop(img, ball_):
     a = b[..., 3:]; c[j:j + k, i:i + k] = c[j:j + k, i:i + k] * (1 - a) + b[..., :3] * a
     if CROP: x0, y0 = int(round(CROP[0] * n)), int(round(CROP[1] * n)); sl = np.s_[y0:y0 + img.shape[0], x0:x0 + img.shape[1]]; c, x, y = c[sl], x[sl], y[sl]
     c = c * (1 - img[..., 3:]) + img[..., :3] * img[..., 3:]
+    lum = (c @ np.array([.3, .59, .11]))[..., None] * img[..., 3:]; c = c * (1 - lum * np.array([-.035, .005, .085])) + img[..., 3:] * (1 - lum) ** 3 * np.array([-.004, -.002, .022])      # warm lights, indigo shadows
     # the middle sits behind the vault: softer and quieter
     e = n / 2048; m = smooth(.27, .17, np.abs(x - .5)) * smooth(.20, .27, y) * smooth(.755, .69, y); c += (blur(c, 5 * e) - c) * (m * .85)[..., None]; c += (c.mean((0, 1)) * .5 + .08 - c) * (m * .10)[..., None]
     hot = np.clip(c - .80, 0, 1); c += blur(hot, 9 * e) * .55 + blur(hot, 38 * e) * .45 * np.array([1, .86, .72])
@@ -466,10 +478,13 @@ def develop(img, ball_):
     c += np.random.default_rng(1).normal(0, .0065, c.shape[:2])[..., None] * (1 if n > 1000 else .5); return Image.fromarray((c.clip(0, 1) * 255 + .5).astype(np.uint8))
 
 if __name__ == '__main__':
-    os.makedirs('/tmp/sandbank-test', exist_ok=True); cache = '/tmp/sandbank-test/moon-planet.npy'
-    if FINAL or 'planet' in sys.argv or not os.path.exists(cache): p = planet(); np.save(cache, p)
+    os.makedirs('/tmp/sandbank-test', exist_ok=True); cache = '/tmp/sandbank-test/moon-planet%s.npy' % ('-final' if FINAL else '')
+    if (FINAL and 'grade' not in sys.argv) or 'planet' in sys.argv or not os.path.exists(cache): p = planet(); np.save(cache, p)
     else: p = np.load(cache)
-    pic = develop(moon(), p); out = os.path.join(ROOT, 'assets/worlds/moon.webp') if FINAL else '/tmp/sandbank-test/moon%s.png' % ('-crop' if CROP else '')
+    raw = '/tmp/sandbank-test/moon-raw%s.npy' % ('-final' if FINAL else '-crop' if CROP else '')
+    if 'grade' in sys.argv: img = np.load(raw).astype(float)
+    else: img = moon(); np.save(raw, img.astype(np.float16))
+    pic = develop(img, p); out = os.path.join(ROOT, 'assets/worlds/moon.webp') if FINAL else '/tmp/sandbank-test/moon%s.png' % ('-crop' if CROP else '')
     if FINAL: pic.save('/tmp/sandbank-test/moon-final.png'); pic.save(out, quality=90, method=6)
     else: pic.save(out)
     print('WROTE', out, pic.size, flush=True)

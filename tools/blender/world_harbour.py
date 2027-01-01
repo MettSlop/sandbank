@@ -149,7 +149,7 @@ def room(name, e):
     d = mth('SQRT', mth('ADD', mth('MULTIPLY', dx, dx), mth('MULTIPLY', mth('MULTIPLY', dy, dy), .7))); lamp = mth('SUBTRACT', 1, mth('MULTIPLY', d, 1.25))
     side = mth('ABSOLUTE', mth('SUBTRACT', sp.outputs[0], .5)); cur = n.new('ShaderNodeMapRange'); cur.inputs[1].default_value, cur.inputs[2].default_value, cur.inputs[3].default_value, cur.inputs[4].default_value = .27, .34, 1, .5
     l.new(mth('ADD', side, mth('MULTIPLY', sp.outputs[1], .06)), cur.inputs[0]); k = mth('MULTIPLY', lamp, cur.outputs[0]); k = mth('MULTIPLY', k, mth('ADD', .7, mth('MULTIPLY', mth('FRACT', mth('MULTIPLY', rnd, 13.7)), .6)))
-    r = n.new('ShaderNodeValToRGB'); el = r.color_ramp.elements; el[0].position, el[0].color = .1, lin('#A8431A'); el[1].position, el[1].color = .95, lin('#FFE3A6'); x = el.new(.5); x.color = lin('#FFA546'); l.new(k, r.inputs[0])
+    r = n.new('ShaderNodeValToRGB'); el = r.color_ramp.elements; el[0].position, el[0].color = .1, lin('#A8431A'); el[1].position, el[1].color = .95, lin('#FFD68C'); x = el.new(.5); x.color = lin('#FF9A3A'); l.new(k, r.inputs[0])
     l.new(r.outputs[0], b.inputs['Emission Color']); l.new(mth('MULTIPLY', mth('ADD', k, .15), e), b.inputs['Emission Strength']); return m
 
 def paint(name, c, bump=.25, vary=.1, i=.1, to=None, **k): m = isl(mat(name, c, k.pop('rough', .55), bump=bump, bump_scale=k.pop('bs', 30), vary=vary, **k), i); return worn(m, to, .6, .7, 3, (1, 1, 3)) if to else m
@@ -160,9 +160,9 @@ def materials():
         lcream=worn(mat('lcream', '#FFF0D9', .6, bump=.25, bump_scale=5, vary=.07), '#C9A184', .58, .8, 1.6, (1, 1, .12)), lcoral=worn(mat('lcoral', '#E2533D', .6, bump=.25, bump_scale=5, vary=.1), '#A84A42', .55, .75, 1.6, (1, 1, .12)),
         anti=mat('anti', '#6E2B2B', .6, bump=.3, vary=.2), tile=isl(mat('tile', '#5A5670', .6, bump=.3, bump_scale=14, vary=.15), .28, .03), tile2=isl(mat('tile2', '#8C4A3C', .65, bump=.3, bump_scale=14, vary=.15), .28, .02), tile3=isl(mat('tile3', '#4C6468', .6, bump=.3, bump_scale=14, vary=.15), .28, .03),
         brick=isl(mat('brick', '#9C5A48', .85, bump=.6, vary=.2), .25, .02), plank=isl(mat('plank', '#8D7466', .7, bump=.6, bump_scale=16, vary=.25), .22, .02), dark=isl(mat('darkwood', '#4A382F', .75, bump=.7, bump_scale=14, vary=.3), .2), crate=worn(isl(mat('crate', '#B98752', .62, bump=.5, bump_scale=22, vary=.25), .2, .015), '#7c5634', .55, .75, 9, (1, 1, 5)), crate2=worn(isl(mat('crate2', '#2F8490', .5, bump=.4, bump_scale=22, vary=.15), .15, .01), '#9b774f', .6, .66, 7, (1, 1, 3)), crate3=worn(isl(mat('crate3', '#E3674C', .5, bump=.4, bump_scale=22, vary=.15), .15, .01), '#9b774f', .6, .66, 7, (1, 1, 3)),
-        rope=mat('rope', '#D9B98A', .9, bump=.5, bump_scale=90, vary=.15, sheen=.3), net=mat('net', '#23A096', .6, vary=.2, sheen=.4), net2=mat('net2', '#E07A4A', .6, vary=.2, sheen=.4), cork=isl(mat('cork', '#E9B45C', .6, bump=.5, bump_scale=60, vary=.2), .15), iron=mat('iron', '#2E2A3A', .42, .7, bump=.5, bump_scale=30, vary=.3), steel=mat('steel', '#B9B4BC', .3, 1, bump=.1), brass=brass(), black=mat('black', '#1b1724', .4),
+        rope=mat('rope', '#D9B98A', .9, bump=.5, bump_scale=90, vary=.15, sheen=.3), net=mat('net', '#23A096', .6, vary=.2, sheen=.4), net2=mat('net2', '#E07A4A', .6, vary=.2, sheen=.4), cork=isl(mat('cork', '#E9B45C', .6, bump=.5, bump_scale=60, vary=.2), .15), iron=mat('iron', '#2E2A3A', .42, .7, bump=.5, bump_scale=30, vary=.3), steel=mat('steel', '#B9B4BC', .3, 1, bump=.1), brass=brass(), black=mat('black', '#221a2c', .45),
         rock=isl(mat('rock', '#6A5E6E', .85, bump=1, bump_scale=3, vary=.35), .2, .02), grass=mat('grass', '#56663F', .95, bump=1, bump_scale=6, vary=.4, sheen=.3), pine=isl(mat('pine', '#2E4A3F', .95, bump=1, bump_scale=8, vary=.3), .3, .02), hill=mat('hill', '#5B4D6E', 1, vary=.25), smooth=mat('smooth', '#DCD3CC', .8),
-        room=room('room', 3.6), cabin=room('cabin', 4.6), pane=mat('pane', '#1b2133', .06, coat=1), bulb=glow('bulb', '#FFB860', 22), flame=glow('flame', '#FFB45A', 70), beacon=glow('beacon', '#FFD890', 70), navr=glow('navr', '#FF3A2A', 20), navg=glow('navg', '#35FFA0', 12), clear=glass('#fff4e2'), float=None,
+        room=room('room', 2.7), cabin=room('cabin', 3.5), pane=mat('pane', '#1b2133', .06, coat=1), bulb=glow('bulb', '#FFB860', 22), flame=glow('flame', '#FFB45A', 70), beacon=glow('beacon', '#FFD890', 70), navr=glow('navr', '#FF3A2A', 20), navg=glow('navg', '#35FFA0', 12), clear=glass('#fff4e2'), float=None,
         gull=mat('gull', '#F6EFEA', .7, sheen=.4), wing=mat('wing', '#8E93AB', .7, sheen=.3), beak=mat('beak', '#F0A32E', .4), sand=sand('#E9BE78'), cloth=mat('cloth', '#C9823F', .85, bump=.5, bump_scale=60, vary=.15, sheen=.5))
     g = mat('float', '#2fb7a4', .04, trans=.5, ior=1.2, coat=1); M['float'] = isl(g, .35, .06)
     for k in ('clear',): M[k].node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = .25
@@ -184,7 +184,7 @@ def sky_rgb(tx, tz):
     """Colour of the sky in direction (tx, 1, tz)."""
     col = ramp(tz, [(0, '#FFB48C'), (.05, '#FF9E8C'), (.13, '#F58A9C'), (.24, '#D883B4'), (.36, '#A07CC4'), (.52, '#6B70BC'), (.9, '#414F98')])
     r = np.hypot(tx - SUN[0], (tz - SUN[1]) * 1.9); g = np.exp(-(r / .17) ** 1.3)[..., None]; g2 = np.exp(-(r / .5) ** 1.5)[..., None]
-    col = col * (1 + .25 * g2) + g * np.array(lin('#FFB060')[:3], np.float32) * 1.1
+    col = col * (1 + .25 * g2) + g * np.array(lin('#FFA64E')[:3], np.float32) * 1.5
     q = 1 / (tz + .075); px, py = tx * q, q
     wx, wy = fbm(px * .5, py * .5, 3, 40), fbm(px * .5 + 9, py * .5, 3, 50)
     def dens(px, py):
@@ -290,7 +290,7 @@ def street_lamp(b, p, h=3.0, e='flame', s=1.0):
         b.quad([(x0 * lo, y0 * lo, h), (x1 * lo, y1 * lo, h), (x1 * hi, y1 * hi, h + H), (x0 * hi, y0 * hi, h + H)], 'clear')
     q = [(.24, 0), (.245, .03), (.15, .15), (.09, .19), (.085, .25), (.11, .27), (.05, .31), (.03, .35), (.045, .385), (0, .42)]
     b.loft([[(R_ * r * 1.414 * math.cos(math.pi / 4 + k * math.pi / 2), R_ * r * 1.414 * math.sin(math.pi / 4 + k * math.pi / 2), h + H + z * r) for k in range(4)] for R_, z in q], 'iron', cap0=True)
-    b.lathe([(0, 0), (.035, .01), (.06, .08), (.045, .16), (.015, .24), (0, .26)], (0, 0, h + .09 * r), e, 14); b.M = keep; return V(p) + V((0, 0, h + .2 * r))
+    b.lathe([(0, 0), (.035, .01), (.06, .08), (.045, .16), (.015, .24), (0, .26)], (0, 0, h + .09 * r), e, 14); b.M = keep; return V(p) + V((0, 0, h + .36 * r))
 def festoon(b, a, c, drop, n, mat_='bulb', r=.055):
     p = sag(a, c, drop, max(n * 3, 12)); b.tube(p, .012, 'black', 5)
     for k in range(1, n): q = p[round(k * (len(p) - 1) / n)]; b.cyl(q, q - V((0, 0, .09)), .022, 'black', seg=8); b.ball(q - V((0, 0, .09 + r * .9)), r, mat_, (1, 1, 1.2), 12)
@@ -320,7 +320,7 @@ class Boat:
         for side in (-1, 1): b.tube([s.p(u, .80, side, .045) for u in us[:-1]], .035, 'crate', 8)
         b.tube([s.p(1, v, 1) + V((.03, 0, 0)) for v in np.linspace(.02, 1.06, 20)], .075, 'crate', 10); q = s.p(1, 1.08, 1); b.cyl(q + V((-.1, 0, -.1)), q + V((-.1, 0, .22)), .07, 'crate')
     def deck(s, u): return s.p(u, .70, 1).z
-    def name(s, b, text, u0, size=.3, v=.89, side=-1, mat_='brass'):
+    def name(s, b, text, u0, size=.3, v=.89, side=-1, mat_='black'):
         c = bpy.data.curves.new('n', 'FONT'); c.body = text; c.size = size; c.resolution_u = 4; c.font = font(); o = bpy.data.objects.new('n', c); bpy.context.collection.objects.link(o); me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
         z0 = s.p(u0, v, side).z - size * .35; out = []
         for q in me.vertices:
@@ -372,8 +372,8 @@ def small_boat():
     cabin(b, .55, d - .05, 1.35, 1.4, 1.75, 'cream', 'teal', 2, 1); rz = d + 1.85
     b.cyl((.2, 0, rz), (.2, 0, rz + 1.9), .05, 'crate', .03); b.cyl((.2, -.4, rz + 1.2), (.2, .4, rz + 1.2), .022, 'crate'); b.ball((.2, 0, rz + 1.95), .075, 'flame', seg=10); b.tube([(.2, 0, rz + 1.8), s.p(.99, 1.04, 1)], .01, 'black', 5); b.tube([(.2, 0, rz + 1.8), (-2.9, 0, s.p(.02, 1, 1).z)], .01, 'black', 5)
     for k in range(6): q = V((.2, 0, rz + 1.7)).lerp(V((-2.9, 0, s.p(.02, 1, 1).z + .1)), (k + 1) / 7); c = ('coral', 'cream', 'net', 'beak')[k % 4]; b.add([q, q + V((-.2, 0, -.13)), q + V((-.1, .03, -.34))], [[0, 1, 2]], c)
-    lifering(b, (.55, .735, d + .5), (0, 1, 0), .22); s.name(b, 'PETTY CASH', .83, .25, side=1, v=.87)
-    for u, c in ((.25, 'net'), (.5, 'beak'), (.72, 'net')): fender(b, s.p(u, 1, 1, .2), c, .16)
+    lifering(b, (.55, .735, d + .5), (0, 1, 0), .22); s.name(b, 'PETTY CASH', .84, .27, side=1, v=.87)
+    for u, c in ((.16, 'net'), (.34, 'beak'), (.50, 'net')): fender(b, s.p(u, 1, 1, .2), c, .16)
     for k in range(2): crate(b, T((-1.5, .3 - .6 * k, s.deck(.2) + .18), .2 * k), ('crate', 'crate2')[k], .7)
     b.M = Matrix(); b.build('boat2'); return s
 
@@ -408,7 +408,7 @@ def coil(b, c, r0=.26, r=.026, turns=3, layers=3):
         for k in range(turns * 20): t = k / (turns * 20); q = t if l % 2 == 0 else 1 - t; rr = r0 - q * turns * r * 2.05 + .008 * math.sin(k * .7 + l); a = (k + l * turns * 20) / 20 * math.tau; p.append((c[0] + rr * math.cos(a), c[1] + rr * math.sin(a), c[2] + r + l * r * 1.75 + .004 * math.sin(k * .31)))
     e = V(p[-1]); p = [(c[0] + r0 * 1.0 + .5, c[1] - .32, c[2] + r), (c[0] + r0 + .3, c[1] - .42, c[2] + r), (c[0] + r0 + .1, c[1] - .2, c[2] + r)] + p; b.rope(p, r)
 def bollard(b, p, s=1):
-    b.lathe([(0, 0), (.25 * s, 0), (.26 * s, .03), (.24 * s, .07), (.16 * s, .11), (.13 * s, .18), (.125 * s, .34), (.14 * s, .4), (.2 * s, .44), (.215 * s, .48), (.2 * s, .53), (.12 * s, .565), (0, .575)], p, 'iron', 36)
+    b.lathe([(max(q.x, 0), q.z) for q in spline([(x, 0, z) for x, z in [(0, 0), (.25 * s, 0), (.26 * s, .03), (.24 * s, .07), (.16 * s, .11), (.13 * s, .18), (.125 * s, .34), (.14 * s, .4), (.2 * s, .44), (.215 * s, .48), (.2 * s, .53), (.12 * s, .565), (0, .575)]], .012)], p, 'iron', 48)
 def barrel(b, p, h=.72, r=.24, lid=True):
     n = 18
     for k in range(n):
@@ -448,7 +448,7 @@ def drape(boxes, c, size, rz=.78, cell=.058, mat_='net', frames=70, lift=.25):
     n = int(size / cell); col = []
     for p, s, a in list(boxes) + [((c[0], c[1], -.25), (6, 6, .5), 0)]: bpy.ops.mesh.primitive_cube_add(size=1, location=p, rotation=(0, 0, a)); o = bpy.context.object; o.scale = s; o.modifiers.new('c', 'COLLISION'); o.collision.thickness_outer = .012; o.collision.cloth_friction = 40; col.append(o)
     bpy.ops.mesh.primitive_grid_add(x_subdivisions=n, y_subdivisions=n, size=size, location=c, rotation=(0, 0, rz)); g = bpy.context.object
-    for q in g.data.vertices: q.co.z += R.uniform(0, .03) + .1 * noise.noise(q.co * 2.2)
+    for q in g.data.vertices: q.co.z += R.uniform(0, .006) + .1 * noise.noise(q.co * 2.2)
     k = g.modifiers.new('k', 'CLOTH'); k.settings.quality = 7; k.settings.mass = .25; k.settings.bending_stiffness = .05; k.settings.tension_stiffness = 12; k.settings.shear_stiffness = .6; k.collision_settings.distance_min = .012; k.collision_settings.use_self_collision = False; k.point_cache.frame_end = frames
     sc = bpy.context.scene
     for f in range(1, frames + 1): sc.frame_set(f)
@@ -474,26 +474,26 @@ def np_mesh(name, parts, mat_):
     me.polygons.foreach_set('use_smooth', np.ones(len(f), bool)); me.update(calc_edges=True); me.materials.append(M[mat_]); ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); return ob
 def stone_mat():
     """Old granite: every block its own tone, lichen and stains, polished by feet, damp in places."""
-    m = isl(mat('stone', '#9C9094', .6, bump=.6, bump_scale=34, vary=.2), .26, .022); n, l = nt(m); b = n['Principled BSDF']; c = n.new('ShaderNodeTexCoord')
+    m = isl(mat('stone', '#9C9094', .6, bump=.9, bump_scale=34, vary=.2), .26, .022); n, l = nt(m); b = n['Principled BSDF']; c = n.new('ShaderNodeTexCoord')
     def tex(sc, det=6, ro=.6): t = n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = sc; t.inputs['Detail'].default_value = det; t.inputs['Roughness'].default_value = ro; l.new(c.outputs['Object'], t.inputs['Vector']); return t.outputs[0]
     def rng(s_, a, z, lo=0, hi=1): r = n.new('ShaderNodeMapRange'); r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[3].default_value, r.inputs[4].default_value = a, z, lo, hi; l.new(s_, r.inputs[0]); return r.outputs[0]
     def mix(f, col, mode='MIX'): x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = mode; i = b.inputs['Base Color']; l.new(i.links[0].from_socket, x.inputs[6]); x.inputs[7].default_value = col; l.new(f, x.inputs[0]); l.new(x.outputs[2], i)
     mix(rng(tex(2.3, 9, .68), .55, .72, 0, .55), lin('#B89A78')); mix(rng(tex(7, 8, .7), .58, .70, 0, .5), lin('#5E5568')); mix(rng(tex(95, 3), .58, .68, 0, .5), lin('#4B4450')); mix(rng(tex(80, 3), .30, .38, .45, 0), lin('#D8C8C0'))
-    damp = tex(.75, 5); mix(rng(damp, .46, .58), (.52, .50, .58, 1), 'MULTIPLY'); l.new(rng(damp, .46, .58, .52, .17), b.inputs['Roughness'])
+    damp = tex(.75, 5); mix(rng(damp, .46, .58), (.52, .50, .58, 1), 'MULTIPLY'); l.new(rng(damp, .46, .58, .50, .11), b.inputs['Roughness'])
     u = n.new('ShaderNodeBump'); u.inputs['Strength'].default_value = .35; u.inputs['Distance'].default_value = .006; l.new(tex(130, 4), u.inputs['Height']); l.new(b.inputs['Normal'].links[0].from_socket, u.inputs['Normal']); l.new(u.outputs[0], b.inputs['Normal']); return m
 def puddle_mat():
     m = bpy.data.materials.new('puddle'); m.use_nodes = True; n, l = nt(m); n.clear(); o, t, g, f, x = (n.new('ShaderNode' + k) for k in ('OutputMaterial', 'BsdfTransparent', 'BsdfGlossy', 'Fresnel', 'MixShader')); t.inputs[0].default_value = (.50, .47, .55, 1); g.inputs['Roughness'].default_value = .015; f.inputs[0].default_value = 1.45
     l.new(f.outputs[0], x.inputs[0]); l.new(t.outputs[0], x.inputs[1]); l.new(g.outputs[0], x.inputs[2]); l.new(x.outputs[0], o.inputs[0]); return m
 def quay():
-    M['stone'], M['puddle'], M['joint'] = stone_mat(), puddle_mat(), worn(mat('joint', '#CDA774', .95, bump=.9, bump_scale=200, vary=.2), '#6d6a48', .50, .60, 2.2)
-    st = .014 if FINAL or os.environ.get('CROP') else .03; slabs = []; low = lambda x, y: .010 * fbm(x * .42 + 3.3, y * .7, 3, 71)
+    M['stone'], M['puddle'], M['joint'] = stone_mat(), puddle_mat(), worn(mat('joint', '#B99C7A', .95, bump=.9, bump_scale=200, vary=.2), '#6d6a48', .50, .60, 2.2)
+    st = .014 if FINAL or os.environ.get('CROP') else .03; slabs = []; low = lambda x, y: .013 * fbm(x * .42 + 3.3, y * .7, 3, 71)
     def slab(x0, x1, y0, y1, r, lift=0):
         k = R.randint(0, 999); tx, ty, dz = R.uniform(-.006, .006), R.uniform(-.008, .008), R.uniform(-.004, .004) + lift; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; c = .045
         def fz(x, y):
             qx, qy = np.abs(x - cx) - (x1 - x0) / 2 + c, np.abs(y - cy) - (y1 - y0) / 2 + c; d = c - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0)
-            d = d - .011 * (fbm(x * 7 + k, y * 7, 3, k) + .25) - .035 * np.maximum(0, fbm(x * 3.1 + k, y * 3.1, 2, k + 9) - .22); e = np.clip(d / r, 0, 1); z = -r * 1.4 * (1 - np.sqrt(1 - (1 - e) ** 2)) - np.maximum(0, -d) * 2.5
-            return z + low(x, y) + .0045 * fbm(x * 4 + k, y * 4, 3, k + 3) + .0016 * fbm(x * 22, y * 22, 3, 5) + (x - cx) * tx + (y - cy) * ty + dz
-        g = .006; slabs.append(sheet('s', x0 + g, x1 - g, y0 + g, y1 - g, st, fz, 'stone', .3))
+            d = d - .008 * (fbm(x * 7 + k, y * 7, 3, k) + .12) - .035 * np.maximum(0, fbm(x * 3.1 + k, y * 3.1, 2, k + 9) - .22); e = np.clip(d / r, 0, 1); z = -r * 1.4 * (1 - np.sqrt(1 - (1 - e) ** 2)) - np.maximum(0, -d) * 2.5
+            return z + low(x, y) + .0045 * fbm(x * 4 + k, y * 4, 3, k + 3) + .0030 * fbm(x * 20, y * 20, 4, 5, .6) + (x - cx) * tx + (y - cy) * ty + dz
+        g = .003; slabs.append(sheet('s', x0 + g, x1 - g, y0 + g, y1 - g, st, fz, 'stone', .3))
     y, row = 2.6, 0
     while y < 7.45:
         y1 = min(y + (.56, .48, .62, .52, .58)[row % 5], 7.5); y1 = 7.5 if 7.5 - y1 < .3 else y1; x = -5.4 + R.uniform(-.5, 0)
@@ -501,8 +501,8 @@ def quay():
         y = y1; row += 1
     x = -6.0
     while x < 6: w = R.uniform(1.0, 1.5); slab(x, x + w, 7.5, 8.35, .055, .045); x += w
-    np_mesh('slabs', slabs, 'stone'); np_mesh('joints', [sheet('j', -6, 6, 2.5, 8.3, .03, lambda x, y: -.020 + low(x, y) + .020 * fbm(x * 1.7, y * 1.7, 4, 81) + .004 * fbm(x * 14, y * 14, 3, 83), 'joint')], 'joint')
-    np_mesh('puddles', [sheet('p', -6, 6, 2.5, 7.47, 2, lambda x, y: x * 0 - .0062, 'puddle')], 'puddle').visible_shadow = False
+    np_mesh('slabs', slabs, 'stone'); np_mesh('joints', [sheet('j', -6, 6, 2.5, 8.3, .03, lambda x, y: -.011 + low(x, y) + .016 * fbm(x * 1.7, y * 1.7, 4, 81) + .004 * fbm(x * 14, y * 14, 3, 83), 'joint')], 'joint')
+    np_mesh('puddles', [sheet('p', -6, 6, 2.5, 7.47, 2, lambda x, y: x * 0 - .0095, 'puddle')], 'puddle').visible_shadow = False
     b = MB()
     for k in range(260):   # what the tide and the gulls leave behind
         x, y = R.uniform(-4, 4), R.uniform(3.2, 7.4); q = R.choice((.006, .008, .011, .015)) * (.6 if abs(x) < 1.6 else 1); b.ball((x, y, float(low(np.array([x]), np.array([y]))[0]) + q * .3), q, R.choice(('rock', 'smooth', 'smooth', 'joint')), (1, R.uniform(.6, 1), .6), 8)
@@ -521,20 +521,20 @@ def props(s1, s2):
     def moor(p, s, e):   # two turns round the bollard, over the edge, up to the boat
         q = s.M_ @ e; t = (q - p).normalized(); n = V((-t.y, t.x, 0)).normalized(); f = V((t.x, t.y, 0)).normalized(); w = [p + (n * math.cos(a) - f * math.sin(a)) * .145 + V((0, 0, .012 * a)) for a in np.linspace(0, math.tau * 2, 30)]
         b.rope(w + [p + n * .1 + f * .22 + V((0, 0, .06))] + [(p + f * .3).lerp(q, k) - V((0, 0, 1.0 * 4 * k * (1 - k) * (1 - .35 * k))) for k in np.linspace(.08, 1, 14)], .024)
-    moor(L(.262, 7.9) + V((0, 0, .22)), s1, s1.p(.95, 1.03, -1)); moor(L(.742, 7.95) + V((0, 0, .2)), s2, s2.p(.95, 1.03, 1))
+    moor(L(.262, 7.9) + V((0, 0, .22)), s1, s1.p(.945, 1.03, -1)); moor(L(.742, 7.95) + V((0, 0, .2)), s2, s2.p(.84, 1.03, 1))
     # right: barrel, pots, buoys on a rail, lamp
     P = L(.872, 7.15); barrel(b, P); Q = L(.955, 7.1); pot(b, T(Q, -.15)); pot(b, T(Q + V((.02, .02, .375)), .1)); pot(b, T(L(.90, 6.25), .32), .62, .4, .33)
     bollard(b, L(.742, 7.95) + V((0, 0, .05)), .8); floatball(b, L(.835, 6.75) + V((0, 0, .13)), .13, 'coral', None); floatball(b, L(.80, 6.9) + V((0, 0, .1)), .1, 'beak', None)
-    gull(b, T(P + V((0, 0, .69)), math.radians(205)), .95)
-    lamp = street_lamp(b, L(.778, 7.78) + V((0, 0, .05)), 2.72, s=1.05)
-    for k, (c1, c2) in enumerate((('coral', 'cream'), ('beak', 'teal'), ('teal', 'cream'))): a = L(.778, 7.78) + V((.0, 0, 1.55 - .16 * k)); q = a + V(((-.17, .02, .18)[k], (-.16, -.24, -.14)[k], -.62)); b.tube([a, q + V((0, 0, .5))], .008, 'rope', 5); buoy(b, T(q, k, rx=.05 * (k - 1)), c1, c2, .105, .34)
+    gull(b, T(Q + V((-.03, .02, .735)), math.radians(208)), .95)
+    lamp = street_lamp(b, L(.788, 7.78) + V((0, 0, .05)), 2.72, s=1.05)
+    for k, (c1, c2) in enumerate((('coral', 'cream'), ('beak', 'teal'), ('teal', 'cream'))): a = L(.788, 7.78) + V((.0, 0, 1.55 - .16 * k)); q = a + V(((-.17, .02, .18)[k], (-.16, -.24, -.14)[k], -.62)); b.tube([a, q + V((0, 0, .5))], .008, 'rope', 5); buoy(b, T(q, k, rx=.05 * (k - 1)), c1, c2, .105, .34)
     b.M = Matrix(); b.build('props'); drape(boxes, A + V((.28, -.06, 1.0)), 1.4); return lantern, lamp
 def storm(b, p):
     """Brass storm lantern."""
     b.lathe([(0, 0), (.085, 0), (.09, .015), (.08, .05), (.045, .065), (.05, .085), (.03, .09)], p, 'brass', 28); b.lathe([(.045, .085), (.066, .12), (.07, .16), (.055, .21), (.04, .24)], p, 'clear', 28); b.lathe([(.045, .235), (.075, .245), (.06, .28), (.035, .295), (.035, .32), (.05, .33), (0, .35)], p, 'brass', 28)
     b.lathe([(0, .09), (.014, .1), (.022, .13), (.012, .17), (0, .2)], p, 'flame', 12)
     for q in (-1, 1): b.tube([V(p) + V((q * .085, 0, .03)), V(p) + V((q * .1, 0, .12)), V(p) + V((q * .095, 0, .22)), V(p) + V((q * .05, 0, .27))], .007, 'brass', 8)
-    b.tube([V(p) + V((.1 * math.cos(a), .03 * math.sin(a), .22 + .2 * math.sin(a))) for a in np.linspace(0, math.pi, 16)], .004, 'steel', 6); return V(p) + V((0, 0, .15))
+    b.tube([V(p) + V((.1 * math.cos(a), .03 * math.sin(a), .22 + .2 * math.sin(a))) for a in np.linspace(0, math.pi, 16)], .004, 'steel', 6); return V(p) + V((0, 0, .2))
 
 # ---------------------------------------------------------------- far side
 def town():
@@ -598,7 +598,7 @@ def lighthouse(x=4.75, y=52):
     b.M = Matrix(); top = V((x, y, z0 + lz + .9))
     house(b, (x + 5.2, y + .5, 1.5), V((-.25, -.97)), 3.6, 4.4, 2.3, 2.0, 'white', 'tile2', True, [(-.9, .8, .7, .95, 2, 2, True), (.9, .8, .7, .95, 2, 2, True), (0, 2.6, .5, .6, 2, 2, True)], [], [], None, (.2, .5))
     b.box((x + 3.3, y + 3, -.4), (10, 9, 3.7), 'rock', .6); rocks(b, (x + 2, y - 2, -.6), 60, (4.4, 1.7), 1.25); rocks(b, (x + 10, y, -.9), 40, (4, 1.6), 1.1); rocks(b, (x - 3.5, y, -1.0), 14, (1.2, 1.5), 1.0); b.build('light', 42); return top
-def beam(p, d, L, r0, r1, e, color='#FFD9A0'):
+def beam(p, d, L, r0, r1, e, color='#FFC690'):
     m = bpy.data.materials.new('beam'); m.use_nodes = True; n, l = nt(m); n.clear(); o = n.new('ShaderNodeOutputMaterial'); a = n.new('ShaderNodeAddShader'); t = n.new('ShaderNodeBsdfTransparent'); q = n.new('ShaderNodeEmission'); q.inputs[0].default_value = lin(color); l.new(t.outputs[0], a.inputs[0]); l.new(q.outputs[0], a.inputs[1]); l.new(a.outputs[0], o.inputs[0])
     lw = n.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; f = n.new('ShaderNodeMath'); f.operation = 'SUBTRACT'; f.inputs[0].default_value = 1; l.new(lw.outputs['Facing'], f.inputs[1]); f2 = n.new('ShaderNodeMath'); f2.operation = 'POWER'; f2.inputs[1].default_value = 2.2; l.new(f.outputs[0], f2.inputs[0])
     uv = n.new('ShaderNodeUVMap'); uv.uv_map = 'uv'; s = n.new('ShaderNodeSeparateXYZ'); l.new(uv.outputs[0], s.inputs[0]); g = n.new('ShaderNodeMath'); g.operation = 'SUBTRACT'; g.inputs[0].default_value = 1; l.new(s.outputs[0], g.inputs[1]); g2 = n.new('ShaderNodeMath'); g2.operation = 'POWER'; g2.inputs[1].default_value = 2.4; l.new(g.outputs[0], g2.inputs[0]); k = n.new('ShaderNodeMath'); k.operation = 'MULTIPLY'; l.new(f2.outputs[0], k.inputs[0]); l.new(g2.outputs[0], k.inputs[1]); k2 = n.new('ShaderNodeMath'); k2.operation = 'MULTIPLY'; k2.inputs[1].default_value = e; l.new(k.outputs[0], k2.inputs[0]); l.new(k2.outputs[0], q.inputs[1])
@@ -653,27 +653,29 @@ def grade(path):
     for i in range(3): bloom[..., i] = np.fft.irfft2(np.fft.rfft2(hot[..., i], (2 * h, 2 * w)) * K, (2 * h, 2 * w))[:h, :w]
     c = np.minimum(c, 14) + np.maximum(bloom, 0) * np.array([1.0, .86, .78], np.float32)
     l = (c @ np.array([.2126, .7152, .0722], np.float32))[..., None]; c = np.maximum(l + (c - l) * 1.20, 0)                       # AgX takes colour away, give some back
-    c *= np.array([1.02, .985, 1.02], np.float32); r = np.hypot((xx - .5) * .9, yy - .5); c *= (1 - .38 * ss(.38, .80, r))[..., None]
+    c *= np.array([1.02, .985, 1.02], np.float32); r = np.hypot((xx - .5) * .9, yy - .5); c *= (1 - .38 * ss(.38, .80, r))[..., None]; c *= 1 + np.random.default_rng(1).normal(0, .010, (h, w, 1)).astype(np.float32)   # a breath of grain keeps the sky from banding
     o = np.concatenate([c, np.ones((h, w, 1), np.float32)], -1)[::-1]; q = bpy.data.images.new('o', w, h, float_buffer=True); q.colorspace_settings.name = 'Linear Rec.709'; q.pixels.foreach_set(o.astype(np.float32).ravel()); s = bpy.context.scene
     s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGB'; t = '/tmp/sandbank-test/harbour.tmp.png'; q.save_render(t, scene=s); im = Image.open(t).convert('RGB')
     out = os.path.join(ROOT, 'assets/worlds/harbour.webp') if FINAL else '/tmp/sandbank-test/harbour.png'; im.save(out, **({'quality': 90, 'method': 6} if FINAL else {})); print('WROTE', out, im.size, os.path.getsize(out) // 1024, 'kB', flush=True)
 
 def main():
-    s = scene(2048, 2048, 260, exposure=float(os.environ.get('EXP', .0))); t0 = time.time(); os.makedirs('/tmp/sandbank-test', exist_ok=True)
+    s = scene(2048, 2048, 80, exposure=float(os.environ.get('EXP', .0))); t0 = time.time(); os.makedirs('/tmp/sandbank-test', exist_ok=True)
     if os.environ.get('PCT'): s.render.resolution_percentage = int(os.environ['PCT'])
     if os.environ.get('CROP'): s.render.use_border = True; s.render.border_min_x, y1, s.render.border_max_x, y0 = map(float, os.environ['CROP'].split(',')); s.render.border_min_y, s.render.border_max_y = 1 - y0, 1 - y1   # x0,y0,x1,y1 from the top left
     if os.environ.get('POST'): return grade(CACHE)
-    materials(); camera((0, 0, EYE), (0, 10, EYE), 40, fstop=1.15, focus=10.5).data.shift_y = HOR - .5
+    materials(); camera((0, 0, EYE), (0, 10, EYE), 40, fstop=1.6, focus=10.5).data.shift_y = HOR - .5
     sky('#4A66B0', '#EFA0A4', '#3f4466', .62); sky_plane(); water(); quay(); land(); L = town(); top = lighthouse(); s1 = big_boat(); s2 = small_boat(); lan, lamp = props(s1, s2)
     g = MB()
-    for x, y, d, a in ((.335, .135, 60, .5), (.375, .105, 75, .3), (.405, .15, 85, .6), (.17, .29, 50, 2.6), (.80, .25, 60, .4), (.86, .285, 70, .8)): flying(g, (fx(x, d), d, EYE + (HOR - y) * d / F), 1.25, a + R.uniform(-.3, .3), R.uniform(.5, 1.3))
+    for x, y, d, a in ((.335, .155, 56, 1.1), (.372, .172, 66, 1.9), (.455, .052, 75, 1.3), (.17, .29, 50, 1.2), (.83, .245, 60, 2.0), (.875, .27, 70, 1.2)): flying(g, (fx(x, d), d, EYE + (HOR - y) * d / F), 1.5, a + R.uniform(-.2, .2), R.uniform(.5, 1.3))
     g.build('gulls')
     # last sun from behind the houses, lamps with real pools of light
     light('SUN', (-60, 120, 16), (0, 0, 0), 2.1, '#FF8A62', math.radians(5)); light('AREA', (3, -7, 9), (0, 14, 0), 420, '#B9A4FF', 9)
-    light('POINT', lamp, energy=330, color='#FFA24A', size=.09); light('POINT', lan, energy=60, color='#FF9A40', size=.05)
+    light('POINT', lamp, energy=540, color='#FFA24A', size=.12); light('POINT', lan, energy=60, color='#FF9A40', size=.05)
     for p in L: light('POINT', p, energy=130, color='#FFA550', size=.12)
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT': o.visible_camera = False
     beam(top, V((-1, -.42, .035)), 46, .5, 4.6, .55); beam(top, V((1, .42, -.01)), 46, .5, 4.6, .4)
     haze()
-    s.cycles.sample_clamp_indirect = 6; s.cycles.max_bounces = 6; s.cycles.adaptive_threshold = .015 if FINAL else .05
+    s.cycles.sample_clamp_indirect = 6; s.cycles.max_bounces = 6; s.cycles.adaptive_threshold = .02 if FINAL else .05
     f = s.render.image_settings; f.file_format = 'OPEN_EXR'; f.color_mode = 'RGBA'; f.color_depth = '32'; s.render.filepath = CACHE; print(f'built in {time.time() - t0:.0f}s', flush=True); bpy.ops.render.render(write_still=True); print(f'RENDERED in {time.time() - t0:.0f}s', flush=True); grade(CACHE)
 if __name__ == '__main__': main()

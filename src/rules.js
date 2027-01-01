@@ -1,143 +1,173 @@
-// The game: tray, goals, tools, winning and losing. Knows nothing about the screen.
-import { CELL, COLS, GW, GH, LIMIT, SILT, WORLDS, TOOLS } from './data.js';
+// The game: which buckets come when, tools, winning and losing. Knows nothing about the screen.
+import { GW, GH, PH, LIMIT, WORLDS, TOOLS, THINGS } from './data.js';
 import { Sim } from './sim.js';
+import { unpack } from './pics.js';
 
-const SHAPES = {
-  dot: '#', two: '##', tall2: '#/#', three: '###', tall3: '#/#/#', corner: '#./##', corner2: '.#/##', corner3: '##/#.', corner4: '##/.#',
-  I: '####', tallI: '#/#/#/#', O: '##/##', T: '.#./###', T2: '###/.#.', T3: '#./##/#.', T4: '.#/##/.#', L: '#./#./##', J: '.#/.#/##', L2: '###/#..', J2: '###/..#', L3: '#../###', J3: '..#/###',
-  S: '.##/##.', Z: '##./.##', S2: '#./##/.#', Z2: '.#/##/#.',
-  five: '#####', plank: '###/###', U: '#.#/###', plus: '.#./###/.#.', stairs: '#../##./.##', slab: '####/####',
-};
-const SETS = {
-  easy: ['I', 'I', 'three', 'three', 'O', 'O', 'L3', 'J3', 'T', 'plank'],
-  normal: ['I', 'I', 'O', 'O', 'T', 'T2', 'T3', 'L', 'J', 'L2', 'J2', 'L3', 'J3', 'S', 'Z', 'S2', 'Z2', 'tallI', 'three'],
-  big: ['I', 'five', 'five', 'plank', 'plank', 'U', 'plus', 'stairs', 'O', 'T', 'L', 'J', 'S', 'Z', 'tallI'],
-  small: ['two', 'two', 'three', 'three', 'tall2', 'tall3', 'corner', 'corner2', 'corner3', 'corner4', 'O'],
-  tall: ['tallI', 'tallI', 'tall3', 'T3', 'T4', 'L', 'J', 'S2', 'Z2', 'O'],
-};
+const P = GW * PH, Z = GW / 120;
+export const ROOM = (GH - LIMIT) * GW;                 // this much sand may wait on the counter
+const AWAY = 34;                                       // ticks between two buckets
+const random = seed => { let r = seed >>> 0; return () => { let t = r = (r + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const SAND = Uint8Array.from({ length: 19 }, (_, k) => (k + 2) / 3 | 0); // picture value -> colour
 
-// shape: a name or '##/##'. paint: one colour, or two: the second takes the right half (the top half of a tall piece).
-export function makePiece(shape, a, b = a, { wet = false, mud = -1 } = {}) {
-  const rows = (SHAPES[shape] || shape).split('/'), cells = [];
-  rows.forEach((r, y) => [...r].forEach((k, x) => { if (k !== '.') cells.push([x, y, a]); }));
-  const w = Math.max(...rows.map(r => r.length)), h = rows.length;
-  if (b !== a) { const line = [...cells].sort((p, q) => w >= h ? q[0] - p[0] || p[1] - q[1] : p[1] - q[1] || q[0] - p[0]); for (let i = 0; i < line.length >> 1; i++) line[i][2] = b; }
-  if (mud >= 0) cells[mud % cells.length][2] = SILT;
-  const p = { w, h, cells }; if (wet) p.wet = true; return p;
+// ---------------------------------------------------------------- planning the buckets
+// A quick, coarse stand-in for the real thing: which colours can be seen, and what appears when sand goes. One dot is Q x Q grains.
+const Q = GW / 60, W = 60, H = PH / Q, M = W * H;
+const coarse = pic => { const a = new Uint8Array(M); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) a[y * W + x] = SAND[pic[(y * Q + (Q >> 1)) * GW + x * Q + (Q >> 1)]]; return a; };
+class Dig {
+  constructor(layers, rnd) {
+    this.L = layers; this.rnd = rnd; this.top = new Uint8Array(M); this.see = new Uint8Array(M); this.at = new Int32Array(M); this.now = 0; this.list = new Int32Array(M); this.seen = new Int32Array(8); this.all = new Int32Array(8); this.left = 0;
+    for (const l of layers) for (let i = 0; i < M; i++) if (l[i]) { this.all[l[i]]++; this.left++; } for (let i = 0; i < M; i++) this.next(i, 0);
+  }
+  next(i, d) { const L = this.L; while (d < L.length && !L[d][i]) d++; this.top[i] = d; const k = this.see[i] = d < L.length ? L[d][i] : 0; this.seen[k]++; }
+  // Rubs up to m dots of colour k, patch by patch, beginning somewhere.
+  take(k, m) {
+    const { see, at, list } = this, now = ++this.now; let n = 0, from = this.rnd() * M | 0;
+    for (let q = 0; q < M && n < m; q++, from = from + 1 < M ? from + 1 : 0) {
+      if (see[from] !== k || at[from] === now) continue; let end = 0; at[from] = now; list[end++] = from;
+      for (let h = 0; h < end && n < m; h++, n++) { const i = list[h], x = i % W; for (const j of [i - W, i + W, x ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) if (j >= 0 && j < M && see[j] === k && at[j] !== now) { at[j] = now; list[end++] = j; } this.seen[k]--; this.next(i, this.top[i] + 1); at[i] = now; }
+    }
+    this.all[k] -= n; this.left -= n; return n;
+  }
+}
+// Plays the pictures through once and notes what fills up in which order. So there is always at least one good way.
+function buckets(layers, size, twist, rnd) {
+  const dig = new Dig(layers, rnd), acc = new Int32Array(8), out = [];
+  while (dig.left) {
+    let sum = 0; const w = [0]; for (let k = 1; k < 7; k++) { const v = dig.seen[k]; sum += w[k] = !v ? 0 : v * (acc[k] ? 1.6 : 1) * (v < size * .3 && dig.all[k] > v ? .15 : 1); }
+    let r = rnd() * sum, k = 1; while (k < 6 && (r -= w[k]) >= 0) k++; while (!dig.seen[k]) k = k % 6 + 1;
+    let a = Math.min(dig.seen[k], Math.max(size * .17, Math.round(size * (.7 + .6 * rnd())) - acc[k])); if (dig.seen[k] - a < size * .25) a = dig.seen[k];
+    acc[k] += dig.take(k, a); if (acc[k] < size * .6 && dig.all[k]) continue;
+    const old = acc[k] < size * .25 && out.findLast(b => b.color === k); if (old) old.need += acc[k]; else out.push({ color: k, need: acc[k], have: 0, chained: 0, hidden: false }); acc[k] = 0;
+  }
+  for (let i = 0; i < out.length - 1; i++) if (rnd() < twist) { const j = Math.min(out.length - 1, i + 1 + (rnd() * (1 + 3 * twist) | 0)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+function queues(list, { docks, hide, chain }, rnd) {
+  const load = Array(docks).fill(0), out = load.map(() => []); list.forEach((b, i) => { const d = i < docks ? i : load.indexOf(Math.min(...load)); load[d] += b.need; if (out[d].length && rnd() < hide) b.hidden = true; out[d].push(b); });
+  for (let n = 0, t = 0; n < chain && t < 60; t++) { const q = out[rnd() * docks | 0], i = rnd() * Math.min(q.length, 6) | 0, b = q[i]; if (b && !b.chained && (i || !n) && !out.some(o => [i - 1, i, i + 1].some(j => o[j]?.chained))) { b.chained = 1 + (rnd() * 2.4 | 0); b.hidden = false; n++; } }
+  return out;
+}
+// How much sand has to wait, at worst, if you play sensibly but can't see what's behind? (of ROOM)
+function mess(layers, docks, rnd) {
+  const dig = new Dig(layers, rnd), room = ROOM / Q / Q, q = docks.map(d => d.map(b => ({ ...b }))), wait = new Int32Array(8); let peak = 0, sum = 0;
+  const done = b => { for (const d of q) { if (d[0] === b) d.shift(); else if (d[0]?.chained) d[0].chained--; } };
+  for (let guard = 0; guard < 4000; guard++) {
+    for (let go = true; go;) { go = false; for (const d of q) { const b = d[0]; if (!b || b.chained || !wait[b.color]) continue; const n = Math.min(wait[b.color], b.need); wait[b.color] -= n; sum -= n; b.need -= n; if (!b.need) { done(b); go = true; } } }
+    const up = q.map(d => d[0]).filter(Boolean); if (!up.length) return peak / room; if (up.every(b => b.chained)) up.sort((a, b) => a.chained - b.chained)[0].chained = 0;
+    const can = up.filter(b => !b.chained && dig.seen[b.color]).sort((a, b) => a.need - b.need)[0];
+    if (can) { can.need -= dig.take(can.color, can.need); if (!can.need) done(can); continue; }
+    let best = 0, soon = 1e9; for (let k = 1; k < 7; k++) { if (!dig.seen[k]) continue; const big = dig.seen[k] / M * 40; let s = 60 - big; for (const d of q) d.forEach((b, i) => { if (b.color === k && !b.hidden) s = Math.min(s, i * 10 - big); }); if (s < soon) { soon = s; best = k; } }
+    if (!best) return 9; const n = dig.take(best, M * .027); wait[best] += n; sum += n; peak = Math.max(peak, sum);
+  }
+  return 9;
+}
+// The queues whose mess comes closest to what the level asks for, with the real numbers of grains.
+// o: { docks, size (a bucket, in % of a full picture), mess, hide, chain }
+export function deal(layers, o, seed) {
+  const L = layers.map(coarse), want = o.mess ?? .2, real = new Int32Array(8); let best = null; o = { docks: 3, hide: 0, chain: 0, size: 8, ...o }; for (const l of layers) for (let i = 0; i < P; i++) real[SAND[l[i]]]++;
+  for (let t = 0; t < 7; t++) { const rnd = random(seed * 31 + t * 977), docks = queues(buckets(L, M * o.size / 100, want ? (.1 + want) * (1 - t * .09) : 0, rnd), o, rnd), m = mess(L, docks, rnd), off = m > .8 ? m * 9 : Math.abs(m - want); if (!best || off < best.off) best = { off, docks, mess: m }; if (off < .06) break; }
+  for (let k = 1; k < 7; k++) { // dots to grains, to the last one
+    const mine = best.docks.flat().filter(b => b.color === k); let left = real[k]; if (!left) { best.docks = best.docks.map(d => d.filter(b => b.color !== k)); continue; }
+    if (!mine.length) { const b = { color: k, need: 0, have: 0, chained: 0, hidden: false }, d = best.docks.reduce((a, d) => d.length < a.length ? d : a); d.splice(d.length >> 1, 0, b); mine.push(b); }
+    const sum = mine.reduce((a, b) => a + b.need, 0) || 1; mine.forEach((b, i) => { b.need = i === mine.length - 1 ? left : Math.min(left, Math.max(1, Math.round(b.need / sum * real[k]))); left -= b.need; });
+  }
+  best.docks = best.docks.map(d => d.filter(b => b.need > 0)); return best;
 }
 
-// Brass in the vault, in grains: ['peg',x,y,r] ['bar',x,y,w,h] ['rod',x1,y1,x2,y2,thickness] ['poly',x,y,x,y,...]
-function brass(list) {
-  return (px, py) => list.some(([kind, ...a]) => {
-    const x = px + .5, y = py + .5;
-    if (kind === 'peg') return Math.hypot(x - a[0], y - a[1]) <= a[2];
-    if (kind === 'bar') return x > a[0] && x < a[0] + a[2] && y > a[1] && y < a[1] + a[3];
-    if (kind === 'rod') { const [x1, y1, x2, y2, t] = a, dx = x2 - x1, dy = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - x1 - k * dx, y - y1 - k * dy) <= t / 2; }
-    let inside = false; for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > y) !== (a[j + 1] > y) && x < (a[j] - a[i]) * (y - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) inside = !inside; return inside;
-  });
+// A made-up picture, for when the real one isn't there.
+export function dummy(seed) {
+  const rnd = random(seed * 77 + 5), a = new Uint8Array(P), blobs = Array.from({ length: 16 }, () => [rnd() * GW, rnd() * PH, (10 + rnd() * 24) * Z, 1 + (rnd() * 5 | 0)]), sky = 1 + (rnd() * 6 | 0), land = 1 + (sky + (rnd() * 4 | 0)) % 6;
+  for (let y = 0; y < PH; y++) for (let x = 0; x < GW; x++) { let k = y > (74 + Math.sin(x / 15 / Z + seed) * 12) * Z ? land : sky, t = 1; for (const [X, Y, R, K] of blobs) { const d = Math.hypot(x - X, y - Y); if (d < R) { k = K; t = d > R - 2.5 * Z ? 0 : x - X + y - Y < -R * .6 ? 2 : 1; } } a[y * GW + x] = (k - 1) * 3 + t + 1; }
+  return a;
 }
+// Brass in front of the picture, on the 120 x 168 drawing board: ['peg',x,y,r] ['rod',x1,y1,x2,y2,thickness]
+const brass = list => (px, py) => list.some(([kind, ...a]) => {
+  const x = (px + .5) / Z, y = (py + .5) / Z; if (kind === 'peg') return Math.hypot(x - a[0], y - a[1]) <= a[2];
+  const [x1, y1, x2, y2, t] = a, dx = x2 - x1, dy = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - x1 - k * dx, y - y1 - k * dy) <= t / 2;
+});
 
-const TRICKLE = { pinch: .03, tilt: .05, swap: .07 }; // every piece charges the tools a little, so nobody gets stuck
-
+// ---------------------------------------------------------------- the game
 export class Game {
-  constructor(level, seed = 1) {
-    this.level = level; this.seed = seed; this.r = (seed * 7919 + 17) >>> 0;
-    const world = WORLDS[level.world], sim = this.sim = new Sim({ gravity: world.gravity, seed: seed + 1 });
-    this.goals = level.goals.map(g => ({ ...g, have: 0 })); this.rules = { set: 'normal', two: 0, wet: 0, mud: 0, again: .25, ...level.pieces }; this.colors = [...level.colors];
-    this.score = 0; this.used = 0; this.charge = { pinch: .35, tilt: .6, swap: 1, ...level.charge }; this.danger = 0; this.state = 'play'; this.stars = 0; this.rescued = false; this.best = 0; this.clears = 0; this.over = 0; this.done = 0; this.rest = 0;
-    this.bagC = []; this.bagS = []; this.first = [...(level.first || [])];
-    this.wind = level.gust ? { every: level.gust.every, in: level.gust.every, dir: level.gust.dir || 1, power: level.gust.power || 1 } : null; // `in`: this many pieces until the next gust
-
-    if (level.mask) sim.walls(brass(level.mask));
-    const rows = level.start || [];
-    rows.forEach((row, j) => [...row].forEach((k, x) => { // '1'-'6' colour, 'a'-'f' the same but wet, '7' silt
-      if (k === '.' || k === ' ') return; const wet = k >= 'a' ? 1 : 0, color = wet ? k.charCodeAt(0) - 96 : +k, y0 = GH - (rows.length - j) * CELL;
-      for (let y = y0; y < y0 + CELL; y++) for (let X = x * CELL; X < (x + 1) * CELL; X++) if (!sim.c[y * GW + X]) sim.set(X, y, color, wet);
-    }));
-    for (const [type, x, y] of level.things || []) sim.addThing(type, x, y);
-    if (rows.length || level.things) for (let t = 0; t < 400 && (sim.step(), sim.busy); t++); // opening time: everything has settled
-    sim.events.length = 0; sim.combo = 0; sim.on = e => this.hear(e);
-    this.tray = [null, null, null]; this.deal(); this.crest = sim.crest();
+  // pics: what's in assets/pics/<world>.json, { name: { title, rle } }
+  constructor(level, seed = 1, pics = {}) {
+    this.level = level; this.seed = seed; this.pics = pics; this.rnd = random(seed * 7919 + 17); this.rules = { docks: 3, size: 8, mess: .2, hide: 0, chain: 0, ...level.deal };
+    this.names = level.endless ? this.shuffle(Object.keys(pics).length ? Object.keys(pics) : ['a', 'b', 'c', 'd']) : level.pics; this.hung = 0;
+    const layers = (level.endless ? [0, 1] : this.names).map(() => this.picture()), sim = this.sim = new Sim({ gravity: WORLDS[level.world].gravity, seed: seed + 1, layers, docks: this.rules.docks });
+    if (level.mask) sim.walls(brass(level.mask)); if (level.endless) sim.tidy = false;
+    if (level.wet) { const top = PH * (1 - level.wet); for (let y = 0; y < PH; y++) for (let x = 0; x < GW; x++) if (sim.pc[y * GW + x] && y > top + (Math.sin(x / 11 / Z + seed) * 4 + Math.sin(x / 5 / Z) * 1.5) * Z) sim.pw[y * GW + x] = 1; } // the tide has been in
+    this.things = []; for (const t of level.things || []) this.bury(...(Array.isArray(t) ? t : [t]));
+    const plan = deal(layers, this.rules, level.seed ?? (level.endless ? seed : level.n * 7 + level.world * 100)); this.plan = plan.mess;
+    this.docks = plan.docks.map(q => ({ color: 0, need: 0, have: 0, chained: 0, hidden: false, away: 0, queue: q })); for (const d of this.docks) this.next(d);
+    this.total = this.left = sim.picLeft; this.score = 0; this.full = 0; this.streak = 0; this.lastFull = -999; this.used = { pinch: 0, tilt: 0, swap: 0 }; this.found = 0;
+    this.charge = { pinch: 0, tilt: .5, swap: 1, ...level.charge }; this.fill = 0; this.peak = 0; this.danger = 0; this.over = 0; this.state = 'play'; this.stars = 0; this.rescued = false; this.par = level.par || [.5, .8];
+    sim.take = (dock, color, glow) => this.take(dock, color, glow); sim.events.length = 0; this.route();
   }
-
-  rnd() { let t = this.r = (this.r + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = this.rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
-
-  // ---- pieces ----
-  // Colours come out of a bag, so none stays away for long. Colours you still need are in it twice.
-  // `again`: how often the same colour comes twice in a row. A vault that's nearly full gets what it needs more often.
-  color(not) {
-    const top = this.danger > .5 && this.rnd() < .45 ? this.facing() : 0; if (top && top !== not) return this.last = top;
-    if (!not && this.last && this.rnd() < this.rules.again) { const k = this.last; this.last = 0; return k; }
-    if (!this.bagC.length) this.bagC = this.shuffle([...this.colors, ...this.goals.filter(g => g.kind === 'sand' && g.color < SILT && g.have < g.need && this.colors.includes(g.color)).map(g => g.color)]);
-    const i = this.bagC.findLastIndex(c => c !== not); return this.last = i < 0 ? this.colors.find(c => c !== not) ?? not : this.bagC.splice(i, 1)[0];
-  }
-  facing() { const sky = this.sim.skyline(), n = {}; let best = 0; for (let x = 0; x < GW; x++) if (sky[x] < GH) { const k = this.sim.c[sky[x] * GW + x]; if (k < SILT && this.colors.includes(k) && (n[k] = (n[k] || 0) + 1) > (n[best] || 0)) best = k; } return best; }
-  make() {
-    if (this.first.length) { const [shape, a, b, o] = this.first.shift(); return makePiece(shape, a, b || a, o); }
-    const P = this.rules, ease = this.danger > .6 ? .4 : 1; // nearly full: kinder pieces
-    if (!this.bagS.length) this.bagS = this.shuffle([...SETS[P.set]]);
-    const shape = this.bagS.pop(), a = this.color(), b = this.rnd() < P.two * ease ? this.color(a) : a, wet = this.rnd() < P.wet * ease, mud = this.rnd() < P.mud * ease ? this.rnd() * 9 | 0 : -1;
-    return makePiece(shape, a, b, { wet, mud });
-  }
-  deal() { for (let i = 0; i < 3; i++) this.tray[i] = this.make(); }
-
-  // The nearest free spot for a piece at gx,gy: inside the walls, and up out of the sand.
-  seat(p, gx, gy) {
-    gx = Math.max(0, Math.min(GW - p.w * CELL, Math.round(gx))); gy = Math.min(GH - p.h * CELL, Math.round(gy));
-    while (gy > -p.h * CELL && !this.sim.fits(p, gx, gy)) gy--; return this.sim.fits(p, gx, gy) ? { gx, gy } : null;
-  }
-  place(i, gx, gy) {
-    const p = this.tray[i]; if (!p || this.state !== 'play' || this.done) return false; const at = this.seat(p, gx, gy); if (!at || !this.sim.drop(p, at.gx, at.gy)) return false;
-    this.tray[i] = null; this.used++; for (const k in TRICKLE) this.charge[k] = Math.min(1, this.charge[k] + TRICKLE[k]);
-    if (this.wind && --this.wind.in <= 0) { const w = this.wind; this.sim.gust(w.dir, w.power); w.in = w.every; if (!this.level.gust.dir) w.dir = -w.dir; }
-    if (this.level.endless) this.grow();
-    if (!this.tray.some(Boolean)) this.deal(); return true;
+  picture() { const n = this.hung++, p = this.pics[this.names[n % this.names.length]]; return p ? unpack(p.rle) : dummy(this.level.world * 100 + this.level.n * 10 + n); }
+  // Hides a treasure behind a picture, where it's covered best. depth 1 = behind the front one.
+  bury(type, depth = 1) {
+    const { w, h } = THINGS[type], sim = this.sim; let best = null; for (let t = 0; t < 30; t++) { const x = 4 * Z + this.rnd() * (GW - w - 8 * Z) | 0, y = 8 * Z + this.rnd() * (PH - h - 24 * Z) | 0, o = { x, y, w, h, depth }, near = sim.things.some(q => Math.abs(q.x - x) < 30 * Z && Math.abs(q.y - y) < 30 * Z), v = sim.covered(o) - (near ? .5 : 0); if (!best || v > best.v) best = { v, x, y }; }
+    sim.addThing(type, best.x, best.y, depth); const g = this.things.find(g => g.type === type); if (g) g.need++; else this.things.push({ type, need: 1, have: 0 });
   }
 
-  // ---- tools ----
+  // ---- buckets ----
+  // A dock keeps its object; the next bucket moves into it. away > 0: the full one is leaving.
+  next(d) { const b = d.queue.shift() || { color: 0, need: 0, have: 0, chained: 0 }; d.color = b.color; d.need = b.need; d.have = b.have; d.chained = b.chained; d.hidden = false; d.away = 0; if (b.color && this.docks) this.sim.emit({ t: 'dock', dock: this.docks.indexOf(d) }); }
+  route() {
+    const open = [], glow = [], D = this.docks, all = D.map((d, i) => i); if (!D.some(d => d.color && (d.away || !d.chained))) { const d = D.filter(d => d.color).sort((a, b) => a.chained - b.chained)[0]; if (d) this.unchain(d, d.chained); } // never locked in
+    for (let k = 1; k < 7; k++) {
+      const up = all.filter(i => D[i].color === k && !D[i].away && D[i].have < D[i].need), free = up.filter(i => !D[i].chained);
+      open[k] = free; glow[k] = free.length ? free : up.length ? up : all.filter(i => D[i].queue.some(b => b.color === k));
+    }
+    this.sim.route(open, glow);
+  }
+  unchain(d, n = 1) { if (!d.chained) return; d.chained = Math.max(0, d.chained - n); if (!d.chained) this.sim.emit({ t: 'open', dock: this.docks.indexOf(d) }); }
+  // One grain wants out at dock i. Is there a bucket for it?
+  take(i, color, glow) {
+    let d = this.docks[i], b = null; const up = d => d.color === color && !d.away && d.have < d.need; if (i < 0) d = this.docks.find(d => up(d) || d.queue.some(b => b.color === color)); if (!d) return false;
+    if (up(d) && (glow || !d.chained)) b = d; else if (glow) b = d.queue.find(b => b.color === color);
+    if (!b) return false; b.have++; this.left--; this.score += .1 / Z / Z; for (const k in TOOLS) this.charge[k] = Math.min(1, this.charge[k] + 1 / TOOLS[k].cost);
+    if (b.have >= b.need) {
+      const t = this.sim.t; this.streak = t - this.lastFull < 200 ? this.streak + 1 : 1; this.lastFull = t; this.full++; this.score += 25 * this.streak; this.sim.emit({ t: 'full', dock: this.docks.indexOf(d), color, streak: this.streak, queued: b !== d });
+      if (b === d) d.away = AWAY; else d.queue.splice(d.queue.indexOf(b), 1); for (const o of this.docks) if (o !== b) this.unchain(o); this.route();
+    }
+    return true;
+  }
+
+  // ---- what the player does ----
+  // The colour you'd rub at x,y: the picture, or on the counter the sand lying there.
+  colorAt(x, y) { x |= 0; y |= 0; if (x < 0 || x >= GW || y < 0 || y >= GH) return 0; const k = this.sim.c[y * GW + x]; return y < PH ? this.sim.pc[y * GW + x] : k < 7 ? k : 0; }
+  rub(x0, y0, x1, y1, color) { return this.state === 'play' ? this.sim.rub(x0, y0, x1, y1, color) : 0; }
   use(tool, x, y) {
-    if (this.state !== 'play' || this.done || !(this.charge[tool] >= 1)) return false; const sim = this.sim;
-    if (tool === 'pinch') { const n = sim.pinch(x, y); if (!n) return false; this.bank(sim.taken.color, sim.taken.n, sim.taken.silt); this.score += Math.round(n / 20); }
-    else if (tool === 'tilt') { if (!sim.tilt(y < 0 ? -1 : 1)) return false; }
-    else if (tool === 'swap') this.tray = this.tray.map(p => p && this.make());
+    if (this.state !== 'play' || !(this.charge[tool] >= 1)) return false; const sim = this.sim;
+    if (tool === 'pinch') { if (!sim.pinch(x, y)) { sim.emit({ t: 'nope', x, y }); return false; } }
+    else if (tool === 'tilt') { if (!sim.tilt()) { sim.emit({ t: 'nope', x: GW / 2, y: PH + 20 * Z }); return false; } }
+    else if (tool === 'swap') { let n = 0; for (const d of this.docks) if (d.queue.length && !d.away) { d.queue.push({ color: d.color, need: d.need, have: d.have, chained: d.chained, hidden: false }); this.next(d); n++; } if (!n) return false; this.route(); }
     else return false;
-    this.charge[tool] = 0; return true;
+    this.charge[tool] = 0; this.used[tool]++; return true;
   }
-  second() { if (this.rescued || this.state !== 'lost') return false; this.rescued = true; this.state = 'play'; this.over = 0; this.sim.skim(GH / 3 | 0); return true; }
+  // Too full: once per level the counter is cleared, every grain into its own bucket.
+  second() { if (this.rescued || this.state !== 'lost') return false; this.rescued = true; this.state = 'play'; this.over = 0; this.sim.tilt(); return true; }
 
-  // ---- bookkeeping ----
-  bank(color, n, silt = 0) { for (const g of this.goals) if (g.kind === 'sand') g.have = Math.min(g.need, g.have + (g.color === SILT ? silt : !g.color || g.color === color ? n : 0)); }
-  hear(e) {
-    if (this.state !== 'play') return;
-    if (e.t === 'clear') {
-      this.bank(e.color, e.n, e.silt); this.score += Math.round((e.n + e.silt) / 10) * e.combo; this.best = Math.max(this.best, e.combo); this.clears++;
-      for (const k in TOOLS) this.charge[k] = Math.min(1, this.charge[k] + e.n / TOOLS[k].cost);
-    } else if (e.t === 'got') {
-      const g = this.goals.find(g => g.kind === 'thing' && g.type === e.type && g.have < g.need); if (g) g.have++; this.score += 250;
-      if (this.level.endless) { const k = Object.keys(TOOLS).sort((a, b) => this.charge[a] - this.charge[b])[0]; this.charge[k] = 1; }
-    } else return;
-    for (const g of this.goals) if (g.kind === 'score') g.have = Math.min(g.need, this.score);
-  }
+  // What will have to wait once everything in the air has landed: all loose sand that won't fit into the open buckets any more.
+  coming() { let n = 0; for (let k = 1; k < 7; k++) { let over = this.sim.loose[k] - this.sim.glowing[k]; for (const d of this.docks) if (d.color === k && !d.away && !d.chained) over -= d.need - d.have; if (over > 0) n += over; } return n; }
+
   step() {
-    const sim = this.sim; sim.step(); if (this.state !== 'play') return;
-    if (!this.done && this.goals.length && this.goals.every(g => g.have >= g.need)) this.done = 1;
-    if (this.done) { // let the last vein shine before the floor opens
-      if (++this.done > 75 || !sim.busy) { const [a, b] = this.level.par || [0, 0]; this.stars = this.used <= a ? 3 : this.used <= b ? 2 : 1; this.state = 'won'; this.danger = 0; sim.drain(); } return;
-    }
-    if (sim.t % 4 === 0) this.crest = sim.crest();
-    const k = Math.max(0, Math.min(1, 1 - (this.crest - LIMIT) / (4.5 * CELL))); this.danger += (k - this.danger) * .08;
-    // Too full: only once the sand has come to rest and nothing is about to clear.
-    this.over = this.crest < LIMIT && !sim.glowN && !sim.tiltT ? this.over + 1 : 0; this.rest = sim.busy ? 0 : this.rest + 1;
-    if (this.over > 20 && this.rest > 6 || this.over > 150) { this.state = 'lost'; this.danger = 1; }
+    const sim = this.sim; sim.step(); let moved = false;
+    for (const d of this.docks) if (d.away && !--d.away) { this.next(d); moved = true; } if (moved) this.route();
+    if (this.state !== 'play') return; if (this.things.length) this.treasure();
+    this.fill = sim.waiting / ROOM; this.peak = Math.max(this.peak, Math.min(1, this.fill)); this.danger += (Math.max(0, Math.min(1, (this.coming() / ROOM - .3) / .7)) - this.danger) * .1;
+    if (this.level.endless) { if (sim.t % 30 === 0) this.more(); }
+    else if (!this.left && !this.docks.some(d => d.away)) { this.state = 'won'; this.danger = 0; this.stars = this.rescued ? 1 : this.peak <= this.par[0] ? 3 : this.peak <= this.par[1] ? 2 : 1; this.score = Math.round(this.score); return; }
+    this.over = this.fill >= 1 ? this.over + 1 : 0; if (this.over > 60) { this.state = 'lost'; this.danger = 1; this.score = Math.round(this.score); }
   }
+  // A treasure that gets to the floor fills the emptiest tool.
+  treasure() { let n = 0; for (const g of this.things) n += g.have = this.sim.things.filter(o => o.type === g.type && o.got).length; if (n > this.found) { this.found = n; this.score += 100; const k = Object.keys(TOOLS).sort((a, b) => this.charge[a] - this.charge[b])[0]; this.charge[k] = 1; } }
 
-  // Endless: the vault gets busier, and now and then a treasure drops in. Bringing it down fills a tool.
-  grow() {
-    for (const s of this.level.steps) if (s.at === this.used) { if (s.colors) this.colors = [...s.colors]; Object.assign(this.rules, s.pieces); if (s.gust) this.wind = { in: s.gust.every, dir: 1, power: 1, ...s.gust }; }
-    const gifts = this.level.gifts; if (this.used % 14 === 7 && this.sim.things.filter(o => !o.got).length < 2 && this.crest > 60) {
-      const type = gifts[this.rnd() * gifts.length | 0]; for (let n = 0; n < 12; n++) { const x = this.rnd() * (GW - 30) | 0; let free = true; for (let y = 0; y < 28 && free; y++) for (let i = 0; i < 28; i++) if (this.sim.c[y * GW + x + i]) { free = false; break; } if (free && !this.sim.falling.some(o => o.y < 40 && o.x < x + 28 && o.x + o.piece.w * CELL > x)) { this.sim.addThing(type, x, 1); break; } }
-    }
+  // Endless: as soon as only one picture is left, another one is hung behind it, with its own buckets.
+  more() {
+    const sim = this.sim; if (sim.count.filter(n => n.some(Boolean)).length > 1) return; const n = this.hung, pic = this.picture();
+    const o = { ...this.rules, size: Math.max(5, this.rules.size - n * .2), mess: Math.min(.65, .15 + n * .06), hide: Math.min(.6, n * .07), chain: n > 4 ? 1 + n % 3 : 0 }, plan = deal([pic], o, this.seed + n), was = sim.picLeft; sim.lay(pic);
+    const add = sim.picLeft - was; this.total += add; this.left += add; this.docks.forEach((d, i) => { d.queue.push(...plan.docks[i]); if (!d.color && !d.away) this.next(d); }); if (n % 2) this.bury(['coin', 'pearl', 'gem', 'shell', 'key'][n % 5], sim.layers.length - 1); this.route();
   }
-  clone() { const g = Object.create(Game.prototype); Object.assign(g, this); g.sim = this.sim.clone(); g.sim.on = e => g.hear(e); g.goals = this.goals.map(o => ({ ...o })); g.charge = { ...this.charge }; g.tray = [...this.tray]; g.bagC = [...this.bagC]; g.bagS = [...this.bagS]; g.first = [...this.first]; g.rules = { ...this.rules }; g.wind = this.wind && { ...this.wind }; return g; }
 }

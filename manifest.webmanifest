@@ -1,7 +1,7 @@
 {
   "name": "Sandbank",
   "short_name": "Sandbank",
-  "description": "A falling-sand puzzle. Wall to wall, and it's in the bank.",
+  "description": "Rub away pictures made of sand and pour them into the right buckets.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

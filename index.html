@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Sandbank</title>
-<meta name="description" content="A falling-sand puzzle. Pinch the crab runs a savings bank on the beach. Free, no ads, no timers, no sound.">
+<meta name="description" content="Rub away pictures made of sand and pour them into the right buckets. Pinch the crab runs the bank. Free, no ads, no timers, no sound.">
 <meta name="theme-color" content="#14505c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,6 +21,7 @@
 </head>
 <body>
 <div id="world"></div>
+<div id="shelf"></div>
 
 <main id="stage">
   <canvas id="sand"></canvas>
@@ -28,7 +29,7 @@
   <canvas id="crab" aria-hidden="true"></canvas>
 </main>
 <div id="goals"></div>
-<div id="tray"><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+<div id="docks" class="docks"></div>
 <div id="tools"></div>
 
 <script type="module" src="src/main.js"></script>

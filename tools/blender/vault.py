@@ -319,7 +319,7 @@ def harbour():
     rivets([(x, 17, 91) for x in np.linspace(34, W - 34, 24)], 3.6, navy); rivets([(x, 1785.5, 92) for x in list(np.linspace(28, 352, 9)) + list(np.linspace(W - 352, W - 28, 9))], 3.8, brass_)
     hatch(M, slope=10); spokes(620, 1723, 30, 8, M, surf('teak', '#7A4220', .35, coat=.8, vary=.3, vscale=6, bump=(('brushX', 60, .2),), cavity=('#20100a', .8, 8)), knobs=True, thick=5, plate_r=46)
     both(lambda X, s: rivets([(X(x), y, 102) for x in (446, 482, 518, 554) for y in (1697, 1752)], 3.4, brass_))
-    warm = glow('#ffce58', 1.7, dome='#c04a04')
+    warm = glow('#ffc24e', 2.3, dome='#b84000')
     def port(X, s):                                                                         # lit portholes and a swag of rope
         for x in (118, 282):
             turn(X(x), 1738, [(31, 50), (31, 82, 4), (26, 88, 4), (21, 84, 3), (20, 66)], brass_, 72); turn(X(x), 1738, [(21 * math.sin(t), 62 + 17 * math.cos(t)) for t in np.linspace(1.5, .05, 12)], warm, 48, cap=True); lamp(X(x), 1738, 104, 1, '#ffae40', 12)
@@ -377,7 +377,7 @@ def deepsea():
         for d in (-15, 15): column([(3.5, 0), (3.5, 46, 4), (13, 54, 6), (23, 57, 6), (34, 54, 6), (42, 46, 4), (42, 0)], y + d - 5.5, y + d + 5.5, cop)
         column([(5, 0), (5, 42, 4), (23, 50, 8), (41, 42, 4), (41, 0)], y - 12, y + 12, pat); bolts([(x, y, 49) for x in (23, W - 23)], 6.4, pol)
     bolts([(x, 17.5, 91) for x in np.linspace(40, W - 40, 13)], 5.4, pol); hatch(M, slope=18)
-    turn(620, 1722, [(47, 90), (47, 112, 4), (40, 117, 4), (37, 108)], pol, 96); spokes(620, 1722, 27, 6, M, pol, h=113, thick=5.4, plate_r=39, hub=10)
+    turn(620, 1722, [(44.5, 90), (44.5, 112, 4), (39, 117, 3), (36, 108)], pol, 96); spokes(620, 1722, 27, 6, M, pol, h=113, thick=5.4, plate_r=39, hub=10)
     both(lambda X, s: bolts([(X(x), y, 102) for x in (424, 482, 540) for y in (1724,)], 7, pol))
     def side(X, s):
         sweep(rrect(min(X(30), X(366)), 1696, max(X(30), X(366)), 1768, 16), [(-1, 62), (-.5, 76, 3), (7, 76, 3), (8, 62)], cop); bolts([(X(x), y, 66) for x in (50, 345) for y in (1711, 1753)], 5.5, pol)
@@ -418,22 +418,33 @@ def moon():
     both(side)
 
 # ---------- pictures ----------
-def clean(path, out):
+# a breath of light around every lamp: (x, y, reach, colour, strength)
+HALO = {'harbour': [(x, 1738, 46, '#ff9a3c', .5) for x in (118, 282, W - 118, W - 282)], 'deepsea': [(x, 1732, 50, '#4fe8dc', .34) for x in (198, W - 198)],
+        'moon': [(76, 1732, 40, '#4a86ff', .36), (W - 76, 1732, 40, '#ff6a2a', .36), (620, 1786, 60, '#ff6a20', .2)]}
+
+def clean(path, out, halo=()):
     """Exact edges: nothing at all inside the window, fully solid right up to it."""
     a = np.asarray(Image.open(path).convert('RGBA')).copy(); k = a.shape[1] / W; x0, y0, x1, y1 = [round(v * k) for v in (IX0, IY0, IX1, IY1)]
+    a = shine(a, halo, k)
     if a.shape[:2] == (H, W): ring = a[y0-3:y1+3, x0-3:x1+3, 3]; ring[:] = np.where(ring > 0, 255, 0)
     a[y0:y1, x0:x1] = 0; Image.fromarray(a).save(out, **({'quality': 92, 'method': 6, 'alpha_quality': 100} if out.endswith('.webp') else {})); print('SAVED', out, flush=True)
+
+def shine(a, halo, k, at=(0, 0)):
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]; c = a[..., :3].astype(float) / 255
+    for x, y, r, co, st in halo:
+        g = st * np.exp(-(((xx / k + at[0] - x) ** 2 + (yy / k + at[1] - y) ** 2) / r ** 2) ** .75)[..., None]; c = 1 - (1 - c) * (1 - g * np.array([int(co[i:i+2], 16) / 255 for i in (1, 3, 5)]))
+    a[..., :3] = (np.clip(c, 0, 1) * 255 + .5).astype(np.uint8); return a
 
 def shoot(name, out, crop=None):
     s = bpy.context.scene; r = s.render; camera(P(620, 900, 2000), P(620, 900), ortho=H / U); tmp = f'/tmp/sandbank-test/{name}.raw.png'; os.makedirs('/tmp/sandbank-test', exist_ok=True)
     if crop: x, y, w, h = crop; r.resolution_percentage = 100; r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x = x / W, (x + w) / W; r.border_min_y, r.border_max_y = 1 - (y + h) / H, 1 - y / H
     r.filepath = tmp; t = time.time(); bpy.ops.render.render(write_still=True); print(f'RENDERED {name} in {time.time() - t:.0f}s', flush=True)
-    if crop: os.replace(tmp, out)
-    else: clean(tmp, out); os.remove(tmp)
+    if crop: Image.fromarray(shine(np.asarray(Image.open(tmp).convert('RGBA')).copy(), HALO.get(name, ()), 1, crop[:2])).save(out)
+    else: clean(tmp, out, HALO.get(name, ())); os.remove(tmp)
 
 def glass_():
     """Only what the pane reflects, as white with alpha: a tall window, a soft strip, and light in the ground edge."""
-    s = scene(W, H, 64, True, look='None'); s.view_settings.view_transform = 'Standard'; m = mat('pane', '#ffffff', .035, 1); n = 48; L = []
+    s = scene(W, H, 32, True, look='None'); s.view_settings.view_transform = 'Standard'; m = mat('pane', '#ffffff', .035, 1); n = 48; L = []
     for i in range(n + 1):                                                                  # very slightly domed, so reflections bend
         v = i / n * 2 - 1; L.append([P(620 + u * 556, 856 + v * 784, 60 * (1 - u * u) * .9 + 90 * (1 - v * v)) for u in np.linspace(-1, 1, n + 1)])
     strip(L, m, False); sweep(rrect(IX0, IY0, IX1, IY1), [(-14, 2), (-12, 1), (-7, -1, 2), (-2, -8, 2), (0, -16)], m)
@@ -447,7 +458,7 @@ def glass_():
 def main():
     arg = sys.argv[1:]; crop = next((tuple(map(int, a[5:].split(','))) for a in arg if a.startswith('crop=')), None); which = [a for a in arg if '=' not in a] or ['all']
     for w in (WORLDS if 'all' in which else [w for w in which if w in WORLDS]):
-        s = scene(W, H, 112, True); globals()[w]()
+        s = scene(W, H, 64, True); globals()[w]()
         if crop and not FINAL: s.cycles.samples = 12
         shoot(w, f'/tmp/sandbank-test/vault-{w}-{crop[0]}-{crop[1]}.png' if crop else os.path.join(ROOT, f'assets/vault/frame-{w}.webp') if FINAL else f'/tmp/sandbank-test/vault-{w}.png', crop)
     if 'all' in which or 'glass' in which: glass_()

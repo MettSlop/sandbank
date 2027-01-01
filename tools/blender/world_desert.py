@@ -99,16 +99,16 @@ def sand_mat():
     g.l.new(base, b.inputs['Base Color']); b.inputs['Roughness'].default_value = .95; b.inputs['Specular IOR Level'].default_value = .2
     bm = g('Bump', g.m('MULTIPLY', near, .5), .012, None, g.m('ADD', g.noise(P, 70, 5, .7), g.m('MULTIPLY', g.noise(P, 9, 4), 2.))); g.l.new(bm, b.inputs['Normal']); return m
 
-def rock_mat(name, scale=1., dust=.5, rough=.55, bands=('#A9492A', '#D97E48', '#EBA86E', '#C2613A', '#E59A60')):
+def rock_mat(name, scale=1., dust=.5, bands=('#A2543A', '#D08A5C', '#EDBE90', '#B8694A', '#E0A679')):
     """Banded sandstone: colour follows the layers, edges are worn pale, sand lies on top."""
     m, g, b = shader(name); geo = g.n.new('ShaderNodeNewGeometry'); P, N, pt = geo.outputs['Position'], geo.outputs['Normal'], geo.outputs['Pointiness']
     z = g('SeparateXYZ', P, out=2); w = g.noise(P, .35 * scale, 3); zz = g.m('ADD', g.m('MULTIPLY', z, .55 * scale), g.m('MULTIPLY', w, 1.1))
     lay = g('TexNoise', None, zz, 2.2, 5, .62, noise_dimensions='1D'); c = g.ramp(lay, (.3, bands[0]), (.43, bands[1]), (.52, bands[2]), (.6, bands[3]), (.72, bands[4]))
-    c = g.mix(.5, c, g.ramp(g.noise(P, 1.4 * scale, 6, .6), (.3, '#8C4630'), (.5, '#C9835A'), (.72, '#F0C08C')), 'OVERLAY')
+    c = g.mix(.5, c, g.ramp(g.noise(P, 1.4 * scale, 6, .6), (.3, '#8C5040'), (.5, '#BF8A6A'), (.72, '#EBCBA4')), 'OVERLAY')
     c = g.mix(g.rng(pt, .5, .56, 0, .55), c, '#FFD2A0'); c = g.mix(g.rng(pt, .5, .43, 0, .7), c, '#6E2F22')
     up = g.rng(g('SeparateXYZ', N, out=2), .62, .92); du = g.m('MULTIPLY', up, g.rng(g.noise(P, 1.1 * scale, 5, .6), .62 - dust * .5, .72 - dust * .3)); c = g.mix(du, c, '#EFB57C')
     g.l.new(c, b.inputs['Base Color']); b.inputs['Roughness'].default_value = .88; b.inputs['Specular IOR Level'].default_value = .25
-    h = g.m('ADD', g.noise(P, 5 * scale, 8, .65), g.m('MULTIPLY', g.noise(P, 26 * scale, 5, .7), .35)); g.l.new(g('Bump', rough, .09 / scale, None, h), b.inputs['Normal']); return m
+    h = g.m('ADD', g.noise(P, 5 * scale, 8, .65), g.m('MULTIPLY', g.noise(P, 26 * scale, 5, .7), .35)); g.l.new(g('Bump', .55, .09 / scale, None, h), b.inputs['Normal']); return m
 
 def attr_mat(name, lo, hi, at, rough=.6, sss=0, spec=.4, vary=.15):
     m, g, b = shader(name); c = g.mix(g('Attribute', attribute_name=at, out=2), lo, hi); P = g('NewGeometry')
@@ -171,33 +171,39 @@ BUMPS = []                                      # (x, y, radius, height): sand b
 def ground(x, y):
     """Terrain without ripples."""
     x, y = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float)); d = slab_dist(x, y); h = dunes(x, y) * ss(0, 9, d + 1.5)
-    side = .34 + .26 * ss(0, 2, -x + SLAB['c'][0] - 2) + .22 * ss(8.5, 10.6, y) + .1 * fbm(x * .8, y * .8, 3); h = h + side * np.exp(-np.maximum(d, 0) ** 2 / 2.2)
+    bl = np.maximum(ss(9.6, 10.9, y), ss(-2.6, -4.0, x - SLAB['c'][0])); side = (.30 + .1 * fbm(x * .8, y * .8, 3)) * (1 - bl) + (SLAB['top'] + .045 + .11 * fbm(x * .7 + 5, y * .7, 3)) * bl - .24 * np.maximum(-d, 0)
+    h = np.where(d < 0, side, h * (1 - np.exp(-np.maximum(d, 0) ** 2 / 2.2)) + side * np.exp(-np.maximum(d, 0) ** 2 / 2.2))
     for bx, by, r, t in BUMPS: h = h + t * np.exp(-((x - bx) ** 2 + (y - by) ** 2) / r ** 2)
     return h
 def gz(x, y): return float(ground(x, y)[0])
 
 def terrain(m):
-    a = np.linspace(-.52, .52, int(1750 * DET)); e = np.linspace(0, 1, int(260 * DET))[1:] ** 1.5 * 1.5; t = np.concatenate([-.52 - e[::-1], a, .52 + e]); y = np.exp(np.linspace(math.log(4.2), math.log(1100), int(2500 * DET)))
+    a = np.linspace(-.52, .52, int(1500 * DET)); e = np.linspace(0, 1, int(260 * DET))[1:] ** 1.5 * 1.5; t = np.concatenate([-.52 - e[::-1], a, .52 + e]); y = np.exp(np.linspace(math.log(4.2), math.log(1100), int(2300 * DET)))
     Y, Tn = np.meshgrid(y, t, indexing='ij'); X = Y * Tn; h = ground(X, Y); wa = math.radians(-24); E = .15
     dn = (ground(X + E * math.cos(wa), Y + E * math.sin(wa)) - h) / E; lee = ss(-.22, -.42, dn); rough = .65 + .35 * ss(-.3, .3, fbm(X * .12, Y * .12, 3))
     wx, wy = X + .9 * fbm(X * .11, Y * .11, 2) + .5 * h, Y + .9 * fbm(X * .13 + 50, Y * .13, 2); calm = 1 - .45 * ss(.26, .12, np.abs(Tn)) * ss(11, 15, Y) * ss(60, 34, Y)
     near, mid, far = ss(34, 15, Y), ss(9, 20, Y) * ss(150, 60, Y), ss(60, 130, Y) * ss(600, 250, Y)
     r1, r2, r3 = ripples(wx, wy, .34, wa), ripples(wx, wy, .95, wa + .12), ripples(wx * 1., wy, 4.2, wa - .1)
     k = (1 - lee) * rough * calm; z = h + k * (.034 * r1 * near + .075 * r2 * mid + .3 * r3 * far); rip = (r1 * near + r2 * mid * (1 - near) + r3 * far * .6) * k
+    # Pinch's own footprints, from the queue to the slab
+    tr = curve([(-5.2, 14.2), (-4.4, 13.5), (-3.5, 13.3), (-2.6, 12.9), (-1.9, 12.0), (-1.7, 10.9)], 26); d = np.gradient(tr, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]
+    for i, ((px, py), (dx, dy)) in enumerate(zip(tr, d)):
+        for sd in (-1, 1):
+            o, f = .15 + .02 * rng.uniform(-1, 1), .05 * sd; cx, cy = px - dy * sd * o + dx * f, py + dx * sd * o + dy * f; a, b = np.searchsorted(y, [cy - .35, cy + .35]), np.searchsorted(t, [(cx - .2) / cy, (cx + .2) / cy]); w = np.s_[a[0]:a[1], b[0]:b[1]]
+            e = ((X[w] - cx) / .042) ** 2 + ((Y[w] - cy) / .075) ** 2; z[w] += -.05 * np.exp(-e) + .016 * np.exp(-(np.sqrt(e) - 1.8) ** 2 * 2)
     return mesh('terrain', np.stack([X, Y, z], -1).reshape(-1, 3), quads(*X.shape), m, dict(rip=rip, lee=lee))
 
 # ---------------------------------------------------------------- rocks
-def rock(name, parts, m, voxel=.1, layer=.25, lump=.5, scale=1., flat=0, loc=(0, 0, 0), rot=0):
+def rock(name, parts, m, voxel=.1, layer=.25, lump=.5, scale=1., loc=(0, 0, 0), rot=0):
     """Fuse parts, then weather them: ledges along the layers, lumps, vertical cracks."""
     o = mesh(name, *join(parts)); r = o.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = voxel / DET ** .6
     s = o.modifiers.new('s', 'SMOOTH'); s.iterations = 6; s.factor = .5; dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev); n = len(me.vertices)
     v, N = np.empty(n * 3, np.float32), np.empty(n * 3, np.float32); me.vertices.foreach_get('co', v); me.vertices.foreach_get('normal', N); v, N = v.reshape(-1, 3).astype(float), N.reshape(-1, 3).astype(float)
-    p = v * scale; side = 1 - ss(.55, .95, np.abs(N[:, 2])) * (1 if flat else .6); zz = p[:, 2] + .35 * fbm3(p * .3, 2) + .05 * p[:, 0]
-    q = np.zeros_like(p); q[:, 2] = zz * 1.1; q2 = q * 2.7 + 5.5; L = np.tanh(n3(q) * 3.2) * .6 + np.tanh(n3(q2) * 3) * .4
-    cr = p * [1.1, 1.1, .16]; crack = -np.exp(-(n3(cr) / .07) ** 2) * ss(-.1, .4, n3(p * .4 + 30)); body = fbm3(p * .45 + 11, 4)
-    d = (layer * L * side * (.6 + .6 * ss(-.4, .4, n3(p * .5 + 3))) + layer * 1.1 * crack * side + lump * body * (1 if not flat else side) + .12 * layer * fbm3(p * 3, 3) * (1 if not flat else .35 + .65 * side)) / scale
-    if flat: d -= .04 * np.exp(-(crack_dist(v[:, 0], v[:, 1]) / .016) ** 2) * (1 - side) + .012 * (1 - side) * ss(-.15, .15, n2(v[:, 0] * .35 + 3, v[:, 1] * .6 + 40) + .12 * fbm(v[:, 0] * 3, v[:, 1] * 3)); N[:, 2] = np.where(N[:, 2] > .8, 1, N[:, 2] * .35)
-    else: N[:, 2] *= .8
+    p = v * scale; side = 1 - ss(.55, .95, np.abs(N[:, 2])) * .6; zz = p[:, 2] + .35 * fbm3(p * .3, 2) + .05 * p[:, 0]
+    q = np.zeros_like(p); q[:, 2] = zz * 1.1; q2 = q * 2.7 + 5.5; L = np.tanh(n3(q) * 6) * .5 + np.tanh(n3(q2) * 5) * .35 + np.tanh(n3(q * 6.3 + 1.5) * 4) * .15
+    cr = p * [1.1, 1.1, .16]; crack = -np.exp(-(n3(cr) / .07) ** 2) * ss(-.1, .4, n3(p * .4 + 30))
+    d = (layer * L * side * (.6 + .6 * ss(-.4, .4, n3(p * .5 + 3))) + layer * 1.1 * crack * side + lump * fbm3(p * .28 + 11, 2) + .25 * lump * np.abs(fbm3(p * [1.3, 1.3, .5] + 3, 3)) + .12 * layer * fbm3(p * 3, 3)) / scale
+    N[:, 2] *= .8
     v = v + N * d[:, None]; me.vertices.foreach_set('co', v.astype(np.float32).ravel()); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
     old = o.data; o.modifiers.clear(); o.data = me; bpy.data.meshes.remove(old); me.materials.clear(); me.materials.append(m); o.location = loc; o.rotation_euler[2] = rot; return o
 
@@ -213,7 +219,7 @@ def arch(loc, rot, k, m):
     r = curve([(3.4, 0), (2.7, 0), (2.1, 0), (1.75, 0), (1.45, 0), (1.6, 0), (1.75, 0), (2.3, 0), (3.1, 0)], 90)[:, 0]; v, q, _ = tube(p, r, 28); v[:, 1] *= 1.05
     cap = lambda c, r: ball(c, (r, r, r)); parts = [(v, q), cap(p[0], 3.6), cap(p[-1], 3.3)]
     parts += [ball((-11.5, .8, 1), (4.2, 3.4, 5.4), .2), ball((-10.4, .6, 5.5), (2.5, 2.3, 3.6), .1), ball((-15, 1.2, -1), (4.5, 3.6, 3.4)), ball((11.2, .8, -1), (3.6, 3, 3.6), -.2), ball((-2.6, 0, 13.6), (2.2, 1.5, 1.1), .1)]
-    parts = [(a * k, b) for a, b, *_ in parts]; return rock('arch', parts, m, .1 * k, .42, .9, 1 / k, loc=loc, rot=rot)
+    parts = [(a * k, b) for a, b, *_ in parts]; return rock('arch', parts, m, .085 * k, .40, 1.0, 1 / k, loc=loc, rot=rot)
 
 def mesa(loc, R, H, m, seed=0, n=420, flat=.8):
     """Far table mountain: cliff on a skirt of rubble."""
@@ -222,12 +228,22 @@ def mesa(loc, R, H, m, seed=0, n=420, flat=.8):
     z = pr[:, 1:] * H * (1 + .06 * fbm(c * 2 + seed, s * 2, 3)); V = np.stack([r * R * c, r * R * s * flat, np.broadcast_to(z, r.shape)], -1).reshape(-1, 3) + np.array(loc); return mesh('mesa', V, quads(len(pr), n, True), m)
 
 def slab(m):
-    cx, cy = SLAB['c']; hx, hy = SLAB['h']; t = SLAB['top']
-    def plate(hx, hy, z0, z1, ox=0, oy=0, e=7):
-        a = np.arange(160) / 160 * math.tau; c, s = np.cos(a), np.sin(a); w = 1 + .035 * fbm(c * 2 + z1 * 9, s * 2, 4); k = (np.abs(c) ** e + np.abs(s) ** e) ** (-1 / e) * w; V = []
-        for q, z in ((.02, z0), (.98, z0), (1, z0 + .05), (1, z1 - .05), (.985, z1), (.5, z1), (.02, z1)): V.append(np.stack([cx + ox + hx * k * c * q, cy + oy + hy * k * s * q, np.full(160, z)], -1))
-        return np.vstack(V), quads(7, 160, True)
-    return rock('slab', [plate(hx, hy, t - .34, t), plate(hx * 1.035, hy * 1.06, t - 1.2, t - .28, .05, -.05), plate(hx * .5, hy * .4, t - 1, t - .36, 2.2, -1.25, 5)], m, .026, .1, .12, 2.6, flat=1)
+    """Flagstone the vault stands on: polar grid, flaked upper layer, hairline cracks, layered edge."""
+    (cx, cy), (hx, hy), t = SLAB['c'], SLAB['h'], SLAB['top']; na, nt, ns = int(2600 * DET), int(620 * DET), int(150 * DET); a = np.arange(na) / na * math.tau; c, s = np.cos(a), np.sin(a)
+    k = (np.abs(c) ** 7 + np.abs(s) ** 7) ** (-1 / 7) * (1 + .03 * fbm(c * 2 + 3, s * 2, 3)); ox, oy = hx * k * c, hy * k * s; ox, oy = ox + .05 * fbm(ox * 2.3, oy * 2.3, 4), oy + .05 * fbm(ox * 2.3 + 40, oy * 2.3, 4)
+    q = (np.linspace(1e-6, 1, nt) ** .8)[:, None]; X, Y = cx + ox * q, cy + oy * q; edge = (1 - q) * np.hypot(ox, oy)
+    n = n2(X * .5 + 3, Y * .9 + 40) + .10 * fbm(X * 2.5, Y * 3.5, 4); f1, f2 = ss(.10, .125, n), ss(.36, .38, n); cr = crack_dist(X, Y); w = .010 + .006 * n2(X * 3, Y * 3)
+    Z = t - .020 * f1 - .016 * f2 - .07 * np.exp(-(cr / w) ** 2) - .012 * np.exp(-(cr / .05) ** 2) + .012 * fbm(X * 1.3, Y * 1.3, 3) - .045 * np.exp(-edge / .03) * (1 + .8 * fbm(X * 4, Y * 4, 3))
+    d = np.linspace(0, 1, ns)[1:, None]; zs = Z[-1] - d * 1.1; zz = zs + .06 * fbm(ox * .7 + 5, oy * .7, 3); L = np.tanh(n2(zz * 9, zz * 0 + 3.3) * 5) * .5 + np.tanh(n2(zz * 24, zz * 0 + 9.3) * 4) * .3; out = ss(0, .05, d) * (.045 * L + .09 * ss(.30, .33, d + .03 * fbm(ox, oy, 3)) + .05 * fbm(np.broadcast_to(ox * 1.6, zs.shape) + zs, oy * 1.6 + zs, 4)) - .10 * np.exp(-(crack_dist(cx + ox, cy + oy) / .03) ** 2)
+    R = np.hypot(ox, oy); XX, YY = np.vstack([X, cx + ox + out * ox / R]), np.vstack([Y, cy + oy + out * oy / R]); ZZ = np.vstack([Z, zs]); pad = lambda A, v=0.: np.vstack([A, np.full(zs.shape, v)])
+    return mesh('slab', np.stack([XX, YY, ZZ], -1).reshape(-1, 3), quads(*XX.shape, True), m, dict(low=pad(.6 * f1 + .4 * f2), crack=pad(np.exp(-(cr / .016) ** 2)), sand=pad(np.exp(-(cr / .09) ** 2) * .7 + np.exp(-edge / .35) * .6 + .25 * f1), side=pad(np.zeros_like(Z), 1.)))
+def slab_mat():
+    m, g, b = shader('slab'); P = g('NewGeometry'); at = lambda n: g('Attribute', attribute_name=n, out=2); z = g('SeparateXYZ', P, out=2)
+    lay = g('TexNoise', None, g.m('ADD', g.m('MULTIPLY', z, 2.6), g.m('MULTIPLY', g.noise(P, .7, 3), .8)), 3.5, 5, .6, noise_dimensions='1D'); sd = g.ramp(lay, (.3, '#A9643F'), (.45, '#D79A68'), (.55, '#EFCB9C'), (.7, '#C98355'))
+    c = g.ramp(g.noise(P, .8, 6, .55), (.3, '#D8A880'), (.5, '#E6C09A'), (.7, '#F0D6B4')); c = g.mix(g.m('MULTIPLY', at('low'), .45), c, '#D39C78'); c = g.mix(.35, c, g.ramp(g.noise(P, 14, 6, .7), (.3, '#7A7A7A'), (.7, '#A0A0A0')), 'SOFT_LIGHT')
+    du = g.rng(g.m('ADD', g.m('MULTIPLY', g.noise(P, 2.6, 7, .65), 1.), g.m('MULTIPLY', at('sand'), .28)), .54, .66, 0, .85); c = g.mix(du, c, '#F6DCAE'); c = g.mix(at('side'), c, sd); c = g.mix(g.m('MULTIPLY', at('crack'), .75), c, '#6B3A2A')
+    g.l.new(c, b.inputs['Base Color']); b.inputs['Roughness'].default_value = .86; b.inputs['Specular IOR Level'].default_value = .25
+    h = g.m('ADD', g.noise(P, 9, 8, .65), g.m('MULTIPLY', g.noise(P, 60, 5, .7), .35)); g.l.new(g('Bump', .35, .022, None, h), b.inputs['Normal']); return m
 
 # ---------------------------------------------------------------- plants
 def spines(P, N, n, length, m, spread=.9, thick=.004):
@@ -348,21 +364,22 @@ def queue(pts, M, h=.95):
 # ---------------------------------------------------------------- light and air
 def sky_world():
     w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; g = G(w.node_tree); D = g('TexCoord'); x, y, z = (g('SeparateXYZ', D, out=i) for i in range(3))
-    el = g.m('MULTIPLY', z, 1.); c = g.ramp(g.rng(el, 0, .6), (0, '#FFE9B8'), (.06, '#FFDFA4'), (.15, '#FFD09A'), (.25, '#DCD0B4'), (.36, '#86C0C6'), (.5, '#4FA3BC'), (1, '#3A7FB0'))
+    el = g.m('MULTIPLY', z, 1.); c = g.ramp(g.rng(el, 0, .6), (0, '#FFE9B8'), (.06, '#FFDFA4'), (.15, '#FFD09A'), (.24, '#D9D2BA'), (.33, '#7FBEC8'), (.5, '#4FA3BC'), (1, '#3A7FB0'))
     sd = g('VectorMath', D, tuple(SUN), operation='DOT_PRODUCT', out=1); glow = g.m('POWER', g.m('MAXIMUM', sd, 0.), 5.); c = g.mix(g.m('MULTIPLY', glow, .8), c, '#FFDDA0')
-    up = g.m('ADD', z, .1); V = g('CombineXYZ', g.m('DIVIDE', x, up), g.m('MULTIPLY', g.m('DIVIDE', y, up), .8), 0.); V = g('Mapping', V, (3.1, 1.7, 0), (0, 0, .35), (.16, .9, 1)); cl = g.noise(V, 1.15, 9, .58)
-    cl = g.m('MULTIPLY', g.rng(cl, .50, .74), g.rng(z, .03, .12)); c = g.mix(g.m('MULTIPLY', cl, .8), c, '#FFEBD2'); low = g.ramp(g.rng(z, -.3, 0), (0, '#B8683A'), (1, '#F2B582')); c = g.mix(g.m('GREATER_THAN', 0., z), c, low)
+    up = g.m('ADD', z, .1); V = g('CombineXYZ', g.m('DIVIDE', x, up), g.m('MULTIPLY', g.m('DIVIDE', y, up), .8), 0.); V = g('Mapping', V, (3.1, 1.7, 0), (0, 0, .22), (.34, .9, 1)); cl = g.noise(V, 1.2, 8, .6)
+    cl = g.m('MULTIPLY', g.rng(cl, .49, .62), g.rng(z, .03, .10)); c = g.mix(g.m('MULTIPLY', cl, .85), c, '#FFF3DF'); low = g.ramp(g.rng(z, -.3, 0), (0, '#B8683A'), (1, '#F2B582')); c = g.mix(g.m('GREATER_THAN', 0., z), c, low)
     lp = g('LightPath'); g.l.new(g.mix(lp, g.mix(.5, c, '#9DB0F2'), c), g.n['Background'].inputs[0]); g.l.new(g.rng(lp, 0, 1, .7, 1.15), g.n['Background'].inputs[1])
 
-LOOK = ('Khronos PBR Neutral', 'None', .0)
+LOOK = ('Khronos PBR Neutral', 'None', .12)
 def grade(src, out):
     """Bloom, warm highlights, cool shadows, soft vignette. Works on the saved render, so it is cheap to change."""
     sc = bpy.context.scene; im = bpy.data.images.load(src); v = sc.view_settings; v.view_transform, v.look, v.exposure = LOOK; r = sc.render; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGB'; r.image_settings.color_depth = '16'
     tmp = src.rsplit('.', 1)[0] + '.view.png'; im.save_render(tmp, scene=sc); im = bpy.data.images.load(tmp); im.colorspace_settings.name = 'Non-Color'; w, h = im.size; a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)[::-1, :, :3].astype(np.float32)
     f = np.hypot(*np.meshgrid(np.fft.fftfreq(h) * h, np.fft.rfftfreq(w) * w, indexing='ij')); blur = lambda c, s: np.fft.irfft2(np.fft.rfft2(c) * np.exp(-2 * (math.pi * s * f) ** 2), (h, w))
     L = a @ [.3, .59, .11]; hot = a * ss(.74, 1, L)[..., None]; b = np.stack([.6 * blur(hot[..., i], .006) + .7 * blur(hot[..., i], .03) for i in range(3)], -1) * [1, .86, .62]; a = 1 - (1 - a.clip(0, 1)) * (1 - .30 * b.clip(0, 1))
-    L = (a @ [.3, .59, .11])[..., None]; a = a + (1 - ss(.05, .5, L)) * np.array([.012, -.004, .03]) + ss(.5, 1, L) * np.array([.012, .002, -.022]); a = L + (a - L) * 1.10
-    y, x = np.mgrid[0:h, 0:w]; v = np.hypot((x / w - .5) * .9, (y / h - .52) * .9); a = a * (1 - .30 * ss(.34, .78, v))[..., None]; a = a + np.random.default_rng(1).normal(0, .004, (h, w, 1)); im = Image.fromarray((a.clip(0, 1) * 255 + .5).astype(np.uint8)); os.makedirs(os.path.dirname(out), exist_ok=True)
+    L = (a @ [.3, .59, .11])[..., None]; a = a + (1 - ss(.05, .5, L)) * np.array([.016, -.006, .042]) + ss(.5, 1, L) * np.array([.012, .002, -.022]); a = L + (a - L) * 1.10
+    y, x = np.mgrid[0:h, 0:w]; calm = (ss(.27, .36, x / w) * ss(.73, .64, x / w) * ss(.27, .34, y / h) * ss(.70, .62, y / h))[..., None]; a = a * (1 - calm) + calm * np.stack([blur(a[..., i], .0011) for i in range(3)], -1)      # a little soft behind the glass
+    glow = np.exp(-np.hypot(x / w + .12, (y / h - .02) * 1.2) / .42)[..., None] * np.array([1, .80, .50]); a = 1 - (1 - a.clip(0, 1)) * (1 - .34 * glow); v = np.hypot((x / w - .5) * .9, (y / h - .52) * .9); a = a * (1 - .22 * ss(.34, .78, v))[..., None]; a = a + np.random.default_rng(1).normal(0, .004, (h, w, 1)); im = Image.fromarray((a.clip(0, 1) * 255 + .5).astype(np.uint8)); os.makedirs(os.path.dirname(out), exist_ok=True)
     im.save(out, **({'quality': 90, 'method': 6} if out.endswith('.webp') else {})); print('GRADED', out, im.size)
 
 def test_view(s):
@@ -373,29 +390,29 @@ def test_view(s):
     if len(v) > 2: r = s.render; r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = v[2], v[3], 1 - v[5], 1 - v[4]
 
 def build():
-    s = scene(2048, 2048, 160); r = s.render; test_view(s); r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_mode = 'RGB'; r.image_settings.color_depth = '16'
+    s = scene(2048, 2048, 36); r = s.render; c = s.cycles; c.max_bounces = 4; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 2; c.adaptive_threshold = .02; test_view(s); r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_mode = 'RGB'; r.image_settings.color_depth = '16'
     c = camera((0, 0, CAM), (0, 10, CAM), F); c.data.shift_y = -(.5 - HORIZON); c.data.clip_end = 6000
     light('SUN', SUN * 50, energy=7.0, color='#FFC880', size=math.radians(1.2)); sky_world()
     M = dict(brass=brass(), cream=enamel('#FFF0D6'), ink=mat('ink', '#2B2138', .5), wood=wood('#9A6238'), green=mat('green', '#1E6F66', .45, coat=.4, vary=.1), coral=mat('petal', '#F2644B', .6, sss=.2), velvet=mat('velvet', '#D8402F', .7, sheen=.6), rope=mat('rope', '#E8D3A8', .9), gold=mat('needle2', '#F3CF7A', .5), spine=mat('needle', '#FFF0CF', .5), straw=mat('straw', '#E3B76A', .7, vary=.2), fruit=mat('fruit', '#C7324F', .45, coat=.3), lampshade=mat('shade', '#FFD58A', .6, emit=6),
              cactus=attr_mat('cactus', '#2F5138', '#8AA562', 'rib', .55, .12), cactus2=attr_mat('cactus2', '#2C5A3A', '#86A84E', 'rib', .5, .12), pad=attr_mat('pad', '#3F6B48', '#8FAE74', 'rib', .55, .15), cloth0=cloth_mat('cloth0', '#FFF1D8'), cloth1=cloth_mat('cloth1', '#EE5A42'))
-    rk, rk2, far = rock_mat('rock', .45, .35), rock_mat('rock2', 1.1, .45), rock_mat('mesa', .09, .4); top = rock_mat('slab', 1.9, .8, .2, ('#CF8256', '#E8AE7C', '#F3C998', '#DD9A68', '#F0BE8C'))
+    rk, rk2, far = rock_mat('rock', .45, .35), rock_mat('rock2', 1.1, .45), rock_mat('mesa', .09, .4)
     sm = sand_mat()
-    BUMPS.extend([(-4.2, 10.3, 1.5, .28), (4.0, 7.4, .8, .25), (-6.6, 22, 3.2, .35), (-5.6, 70, 7, .8)])
+    BUMPS.extend([(-5.0, 10.6, 1.3, .22), (4.2, 7.3, .7, .2), (-6.6, 22, 3.2, .35), (6.5, 19.1, .7, .14), (-10.4, 25, .8, .15), (4.55, 13.2, .45, .06), (-5.6, 70, 7, .8)])
     # sky line
-    arch((6.5, 79, gz(6.5, 79) - .3), math.pi - .2, 1.0, rk)
+    arch((6.2, 79, gz(6.2, 79) - .5), math.pi - .2, .84, rk)
     for a in (((-330, 1150, 0), 120, 120, 1), ((-560, 1300, 0), 190, 150, 2), ((430, 1250, 0), 170, 135, 3), ((90, 1500, 0), 110, 105, 4), ((640, 1000, 0), 90, 118, 5), ((-130, 1750, 0), 260, 105, 6)): mesa(*a[:3], far, a[3])
     # left: the bank
     tent(-6.75, 21.5, .30, 1.1, M); tent(-9.2, 70, .25, 1.35, M, True)
     queue([(-6.3, 17.9), (-5.3, 16.9), (-6.2, 15.9), (-5.1, 15.0), (-5.8, 14.1)], M)
-    saguaro(-7.6, 7.5, 3.1, M, [(.3, .42, .17, .32, .7), (3.3, .5, .15, .26, .7)])      # out of frame: only its shadow falls across the slab
+    saguaro(-9.6, 7.2, 4.3, M, [(1.78, .46, .19, .34, .72), (4.92, .56, .17, .28, .7)])      # out of frame: only its shadow falls across the slab
     saguaro(-10.4, 25, 4.6, M, [(2.9, .42, .17, .34, .72), (.1, .55, .15, .27, .66)], flowers=True)
     # right: outcrop with plants
-    rock('crag', [ball((0, 0, 0), (1.7, 1.4, 2.2)), ball((1.9, .5, .4), (1.8, 1.5, 3.4), .2), ball((3.9, .6, .2), (1.6, 1.5, 2.3)), ball((1.7, .3, 3.5), (1.25, 1.1, .75), .3), ball((-1.5, -.5, -.6), (1.1, .9, 1.1)), ball((3, -1.1, -.7), (1.5, 1.0, 1.2), .4)], rk2, .05, .26, .45, 1., loc=(8.3, 21.5, gz(8.3, 21.5) + .3), rot=-.1)
+    rock('crag', [ball((0, 0, 0), (1.7, 1.4, 2.2)), ball((1.9, .5, .4), (1.8, 1.5, 3.4), .2), ball((3.9, .6, .2), (1.6, 1.5, 2.3)), ball((1.7, .3, 3.5), (1.25, 1.1, .75), .3), ball((-1.5, -.5, -.6), (1.1, .9, 1.1)), ball((3, -1.1, -.7), (1.5, 1.0, 1.2), .4)], rk2, .042, .36, .5, 1.25, loc=(8.3, 21.5, gz(8.3, 21.5) + .3), rot=-.1)
     saguaro(6.5, 19.2, 4.3, M, [(3.0, .40, .18, .36, .74), (-.1, .50, .16, .30, .7)], flowers=True); saguaro(13.2, 70, 6.6, M, [(3.1, .45, .17, .3, .7), (.1, .36, .16, .34, .7)])
     pear(5.5, 14.2, .24, M, 4); barrel(4.55, 13.3, .27, M); barrel(6.6, 15.6, .36, M); pear(-9.2, 19.3, .25, M, 9, 3)
     for x, y, h, n in ((7.3, 18.0, .55, 70), (5.0, 15.3, .4, 50), (-8.9, 18.2, .5, 60), (-4.5, 12.6, .38, 50), (4.3, 11.5, .34, 45), (-10.9, 23.0, .6, 60), (11, 46, .8, 50), (-4.35, 9.1, .3, 40)): tuft(x, y, h, n, M)
     pts = [(rng.normal(7.2, 1.6), rng.normal(18.2, 1.3), abs(rng.normal(.07, .07)) + .025) for _ in range(70)] + [(rng.uniform(-4.6, 4.8), rng.choice([rng.uniform(11.2, 12.6), rng.uniform(6.5, 7.1)]), abs(rng.normal(.02, .03)) + .012) for _ in range(60)]; pebbles(pts, rk2)
-    slab(top); terrain(sm); haze()
+    slab(slab_mat()); terrain(sm); haze()
 
 if __name__ == '__main__':
     raw = os.environ.get('RAW', '/tmp/sandbank-test/desert-raw.exr') if not FINAL else '/tmp/sandbank-test/desert-final-raw.exr'; out = os.path.join(ROOT, 'assets/worlds/desert.webp') if FINAL else '/tmp/sandbank-test/desert.png'

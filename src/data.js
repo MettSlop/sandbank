@@ -1,8 +1,9 @@
 // Every number and name that more than one file needs.
-export const CELL = 12;              // one block is CELL x CELL grains
+export const CELL = 24;              // one block is CELL x CELL grains
 export const COLS = 10, ROWS = 14;   // vault inside, in blocks
-export const GW = COLS * CELL, GH = ROWS * CELL; // vault inside, in grains (120 x 168)
-export const LIMIT = 2 * CELL;       // settled sand above this row (from the top) means overflow
+export const GW = COLS * CELL, GH = ROWS * CELL; // vault inside, in grains (240 x 336): fine sand
+export const PH = 256;               // the picture is GW x PH, from the top; the counter is the 80 rows under it
+export const LIMIT = PH + 12;        // sand waiting on the counter above this row means overflow
 
 // What a grain can be. 1-6 are colours.
 export const EMPTY = 0, SILT = 7, WALL = 8, THING = 9;
@@ -23,12 +24,12 @@ export const WORLDS = [
 
 // Things to bring down to the floor. Size in grains, drawn from assets/vault/<id>.webp
 export const THINGS = {
-  coin: { w: 16, h: 16, name: 'Gold coin' }, pearl: { w: 16, h: 16, name: 'Pearl' }, bar: { w: 26, h: 14, name: 'Gold bar' },
-  shell: { w: 22, h: 20, name: 'Shell' }, key: { w: 14, h: 26, name: 'Vault key' }, gem: { w: 20, h: 18, name: 'Gem' },
+  coin: { w: 32, h: 32, name: 'Gold coin' }, pearl: { w: 32, h: 32, name: 'Pearl' }, bar: { w: 52, h: 28, name: 'Gold bar' },
+  shell: { w: 44, h: 40, name: 'Shell' }, key: { w: 28, h: 52, name: 'Vault key' }, gem: { w: 40, h: 36, name: 'Gem' },
 };
 
 export const TOOLS = {
-  pinch: { name: 'Pinch', text: 'Tap a colour. Pinch takes the whole lump.', cost: 3600 },
-  tilt: { name: 'Tilt', text: 'Leans the vault so the sand slides over.', cost: 2200 },
-  swap: { name: 'Swap', text: 'Three new pieces.', cost: 1300 },
+  pinch: { name: 'Pinch', text: 'Tap a colour. Pinch takes the whole patch to its buckets.', cost: 14400 },
+  tilt: { name: 'Tilt', text: 'Tips everything on the counter into the right buckets.', cost: 10400 },
+  swap: { name: 'Swap', text: 'Sends the buckets to the back of the queue.', cost: 5200 },
 };

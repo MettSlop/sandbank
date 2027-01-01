@@ -22,17 +22,17 @@ def studio(strength=1.0):
         a, b = (x * rt[0] + y * rt[1] + z * rt[2]) / f2, (x * up[0] + y * up[1] + z * up[2]) / f2
         return S(w + soft, w - soft, np.abs(a)) * S(h + soft, h - soft, np.abs(b)) * (f > 0)[..., None]
     img = c('#ffdca8') * .75 + (c('#5aa6c4') * .55 - c('#ffdca8') * .75) * S(.0, .8, y)
-    img = img + (c('#d99a55') * .62 - img) * S(.02, -.05, y); img = img + (c('#5a2c3a') * .32 - img) * S(-.3, -.95, y)
+    img = img + (c('#d8ab6a') * .6 - img) * S(.02, -.05, y); img = img + (c('#54403a') * .3 - img) * S(-.3, -.95, y)
     img = img + (c('#4a2a1c') * .22 - img) * S(.10, .04, y) * S(-.06, .0, y)
     img = img + box((-.55, .75, .55), .55, .42) * c('#fff0d2') * 9 + box((.95, .12, .25), .16, .8) * c('#e2f4ff') * 5
-    img = img + box((.1, .9, -.5), .9, .25) * c('#ffe6c0') * 4 + box((-.9, -.25, .1), .14, .5) * c('#ffb07a') * 2.2
+    img = img + box((.1, .9, -.5), .9, .25) * c('#ffe6c0') * 4 + box((-.9, -.25, .1), .14, .5) * c('#ffe2b0') * 2.0
     img = img + box((.2, -.62, .7), .9, .2, .25) * c('#ffd9a0') * 1.5 + box((-.1, .22, 1), 1.1, .16, .2) * c('#fff0d8') * .9
     px = np.ones((H, W, 4), np.float32); px[..., :3] = img
     im = bpy.data.images.new('studio', W, H, float_buffer=True); im.colorspace_settings.name = 'Linear Rec.709'; im.pixels.foreach_set(px.ravel()); im.update(); im.pack()
     w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; n, l = w.node_tree.nodes, w.node_tree.links
     t = n.new('ShaderNodeTexEnvironment'); t.image = im; l.new(t.outputs[0], n['Background'].inputs[0]); n['Background'].inputs[1].default_value = strength
 
-def stage(w, h, view, samples=160, env=.85, sun=2.3, cam=(0, 0, 20), exposure=0):
+def stage(w, h, view, samples=96, env=.85, sun=2.3, cam=(0, 0, 20), exposure=0):
     """Scene with a straight-on camera that sees `view` units across the longer side."""
     s = scene(w, h, samples, True, exposure=exposure); s.view_settings.view_transform = 'Khronos PBR Neutral'; s.view_settings.look = 'None'   # keeps enamel and sand as bright as they are
     s.render.resolution_percentage = 100 if FINAL else 50
@@ -40,14 +40,18 @@ def stage(w, h, view, samples=160, env=.85, sun=2.3, cam=(0, 0, 20), exposure=0)
     light('SUN', (-5, 8, 9), energy=sun, color='#ffe2b0', size=math.radians(6)); light('AREA', (7, -2, 6), energy=70, color='#bfe6f2', size=4)
     return s
 
-def frame():
-    """Aim the camera so the object just fills the picture."""
-    s = bpy.context.scene; dg = bpy.context.evaluated_depsgraph_get(); lo, hi = np.full(3, 1e9), np.full(3, -1e9)
-    for o in s.objects:
+def bounds():
+    """Screen box (low corner, high corner) of everything that renders."""
+    dg = bpy.context.evaluated_depsgraph_get(); lo, hi = np.full(3, 1e9), np.full(3, -1e9)
+    for o in bpy.context.scene.objects:
         if o.type != 'MESH' or o.hide_render: continue
         e = o.evaluated_get(dg); me = e.data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v)
         if len(v): w = v.reshape(-1, 3) @ np.array(e.matrix_world.to_3x3()).T + np.array(e.matrix_world.translation); lo, hi = np.minimum(lo, w.min(0)), np.maximum(hi, w.max(0))
-    (w, h), (W, H) = (hi - lo)[:2], (s.render.resolution_x, s.render.resolution_y); c = s.camera; c.location.x, c.location.y = (lo + hi)[:2] / 2; c.data.ortho_scale = 1.03 * (max(w, h * W / H) if W >= H else max(h, w * H / W))
+    return lo[:2], hi[:2]
+
+def frame():
+    """Aim the camera so the object just fills the picture."""
+    lo, hi = bounds(); s = bpy.context.scene; (w, h), (W, H) = hi - lo, (s.render.resolution_x, s.render.resolution_y); c = s.camera; c.location.x, c.location.y = (lo + hi) / 2; c.data.ortho_scale = 1.03 * (max(w, h * W / H) if W >= H else max(h, w * H / W))
 
 def shot(path, size, pad=2, halo=.5, crop=True, stretch=.06, post=None):
     """Render, crop to what's there, fit into size, put a thin soft dark edge behind it so it stands out on any sand."""
@@ -67,7 +71,7 @@ def shot(path, size, pad=2, halo=.5, crop=True, stretch=.06, post=None):
     im.save(out, **({'quality': 92, 'method': 6} if out.endswith('.webp') else {})); print(f'RENDERED {out} {im.size} in {time.time() - t:.0f}s', flush=True)
 
 # ---------------------------------------------------------------- materials
-def gold(rough=.2): return mat('gold', '#FFBE38', rough, 1, bump=.06, bump_scale=9, vary=.05)
+def gold(rough=.2): return mat('gold', '#F6C450', rough, 1, bump=.06, bump_scale=9, vary=.05)
 def grains(name, tones, scale=60):
     """Real sand: every grain its own shade and its own little bump."""
     m = bpy.data.materials.new('grains-' + name); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']; b.inputs['Roughness'].default_value = .75
@@ -253,7 +257,7 @@ def tool_pinch():
     stage(512, 512, 2.6, exposure=-.4); sk = C.skin(); ((pv, pf, pc), (dv, df, dc)), hinge = C.claw_parts(); o = [C.mesh('palm', pv, pf, pc, sk), C.mesh('finger', dv, df, dc, sk)]; o[1].matrix_world = C.M(hinge, (0, -.55, 0))
     for c, z in zip(C.Pinch.cuff(SimpleNamespace(cloth=mat('linen', '#FFF6E6', .75, sheen=.3), brass=gold())), (-.2, -.1)):
         c.location = (0, 0, z) if z < -.15 else (.03, -.19, z); c.scale = (1.15,) * 3; c.rotation_euler = (0, 0, 0) if z < -.15 else (math.pi / 2, 0, 0); o.append(c)
-    e = group(o, (-90, 0, 0), scale=1.35); b = ball(.3, (-.06, 1.62, .05), grains('sun', ['#d08a00', '#ffb81c', '#ffe07a'], 15), (1, .95, .9)); group([e, b], (-8, 12, -10)); shot('assets/ui/tool-pinch.webp', (320, 320), 6)
+    e = group(o, (-90, 0, 0), scale=1.35); gr = grains('sun', SANDS['sun'], 15); gr.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .35; b = ball(.3, (-.08, 1.62, .05), gr, (1, .95, .9)); group([e, b], (-8, 12, -10)); shot('assets/ui/tool-pinch.webp', (320, 320), 6)
 
 def strata(cols, scale=40, wave=.05, freq=3.0, slope=0, mix=.06, glow=.2):
     """Layers of coloured sand by height (object Y). cols = [(y up to, tones), ...] from the floor up; grains mingle where two layers meet."""
@@ -311,12 +315,91 @@ def medal(kind):
         else: o += [lathe([(.69, .04), (.83, .04)], m=mat('slate', '#2b2540', .5)), lathe([(0, -.01), (.5, .0), (.64, .03)], m=mat('slate2', '#4b4266', .4, coat=.5, bump=.05))]
     group(o, (-12, 9, 0)); shot(f'assets/ui/medal-{kind}.webp', (320, 320), 5)
 
-def lock():
-    stage(448, 512, 2.75); g = gold(); st = mat('steel', '#dfe3ea', .2, 1, bump=.05)
+def lock_parts():
+    g = gold(); st = mat('steel', '#dfe3ea', .2, 1, bump=.05)
     bd = [(-.85, -1.1), (.85, -1.1), (.85, .2), (-.85, .2)]; o = [shape([fillet(bd, .3)], .7, .12, g), shape([fillet(bd, .3, .15)], .7, .05, enamel(CREAM), .05)]
     o += [rod([(-.5, 0, 0), (-.5, .5, 0), (-.35, .9, 0), (0, 1.07, 0), (.35, .9, 0), (.5, .5, 0), (.5, 0, 0)], .17, st)]
     o += [lathe([(0, .0), (.33, .0), (.36, .03), (.33, .06), (0, .06)], (0, -.42, .38), g), shape([arc(.13, -60, 240, 24, 0, .07) + [(-.13, -.24), (.13, -.24)]], .08, .01, mat('hole', '#1a1226', .6), 0)]; o[-1].location = (0, -.43, .42)
-    group(o, (-12, 12, 0)); shot('assets/ui/lock.webp', (256, 300), 5)
+    return o
+
+def lock():
+    stage(448, 512, 2.75); group(lock_parts(), (-12, 12, 0)); shot('assets/ui/lock.webp', (256, 300), 5)
+
+# ---------------------------------------------------------------- the bucket
+def bucket(W=400):
+    """Cream enamel, brass, a big window. Five pictures on one canvas, stacked: back, (sand), bucket, tint, lid or chain. Built upright on Z, front is -Y."""
+    import json
+    stage(W, W, 3); HT = 1.8; R = lambda z: .80 + .20 * z / HT; g, cr, ink = gold(.18), enamel(CREAM), mat('inside', '#33274f', .35, coat=.6, vary=.05); white = mat('white', '#ffffff', .32, coat=.8)
+    def turn(pts, m, closed=True): o = lathe(pts + pts[:1] if closed else pts, seg=192); weld(o); put(o, m); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40)); return o
+    def half(o):                                                                # the part in front of the opening's widest line
+        c = box((6, 3, 8), (0, 1.5, 1), 0); carve(o, c); return o
+    def carve(o, c, flat=False):
+        b = o.modifiers.new('c', 'BOOLEAN'); b.object = c; b.operation = 'DIFFERENCE'; b.solver = 'EXACT'
+        if flat:                                                                # open surface: just drop the faces in front
+            import bmesh; o.modifiers.clear(); q = bmesh.new(); q.from_mesh(o.data); bmesh.ops.delete(q, geom=[f for f in q.faces if f.calc_center_median().y < 0], context='FACES'); q.to_mesh(o.data); q.free(); bpy.data.objects.remove(c); return
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier='c'); bpy.data.objects.remove(c)
+    bead = lambda z, rr, out=0: [(R(z) + out + rr * math.cos(a), z + rr * math.sin(a)) for a in [i / 20 * math.tau for i in range(20)]]
+    # window: a tapered rounded opening, cut straight through the front
+    wz0, wz1 = .25, 1.37; win = [(-.67, wz0), (.67, wz0), (.80, wz1), (-.80, wz1)]; sk = lambda x, z, d=0: (x, -math.sqrt(max((R(z) + d) ** 2 - x * x, 0)), z)
+    body = turn([(R(.1), .1), (R(1.48), 1.48), (R(1.48) - .05, 1.48), (R(.1) - .05, .1)], cr); cut = weld(shape([fillet(win, .17)], 3, 0, None)); cut.rotation_euler = (math.radians(90), 0, 0); cut.location = (0, -1.5, 0); bpy.context.view_layer.update()
+    half(body); carve(body, cut)
+    fr = fillet(win, .17, -.01, 14); dense = []
+    for a, c in zip(fr, fr[1:] + fr[:1]): n = max(1, int(math.dist(a, c) / .05)); dense += [(a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n) for k in range(n)]
+    cu = bpy.data.curves.new('f', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = .055; cu.bevel_resolution = 8; sp = cu.splines.new('POLY'); sp.points.add(len(dense) - 1); sp.use_cyclic_u = True
+    for q, (x, z) in zip(sp.points, dense): q.co = (*sk(x, z, .005), 1)
+    frame_ = mesh(cu, g, angle=60)
+    collar = half(turn([(R(1.45) + .012, 1.45), (R(1.48) + .035, 1.48), (R(1.70) + .035, 1.70), (R(1.73) + .01, 1.73), (R(1.7) - .05, 1.72), (R(1.48) - .05, 1.48)], cr))
+    foot = half(turn([(R(0) - .02, 0), (R(0) + .03, .03), (R(.12) + .035, .12), (R(.15) + .01, .155), (R(.1) - .06, .15), (R(0) - .06, .02)], g)); line = half(turn(bead(1.465, .035, .012), g)); rim = half(turn(bead(1.79, .078, .01), g)); rim_all = turn(bead(1.79, .078, .01), g)
+    ears = [ball(.13, (k * R(1.5) * .985, -.14, 1.53), g, (.55, 1, 1)) for k in (-1, 1)]
+    inside = turn([(R(.06) - .06, .06), (R(1.75) - .055, 1.75)], ink, False); c = box((6, 3, 8), (0, -1.5, 1), 0); carve(inside, c, True); floor = turn([(0, .06), (R(.06) - .05, .06)], ink, False)
+    lean = math.radians(60); arcp = lambda a, rr=1.04: (rr * math.cos(a), rr * .98 * math.sin(a) * math.sin(lean), 1.53 + rr * .98 * math.sin(a) * math.cos(lean)); span = lambda a0, a1, n: [arcp(math.radians(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+    bail = rod(span(0, 180, 24), .05, g); grip = rod(span(56, 124, 12), .125, cr, taper=[.9] + [1.0] * 11 + [.9]); caps = [rod(span(a, a + 5, 2), .135, g) for a in (52, 123)]
+    # lid
+    lid = [turn([(0, 2.13), (.25, 2.115), (.5, 2.06), (.75, 1.97), (.93, 1.87), (1.0, 1.82), (.9, 1.8), (0, 1.9)], cr), turn(bead(1.83, .085, .035), g), turn([(0, 2.46), (.1, 2.445), (.17, 2.39), (.19, 2.32), (.16, 2.25), (.09, 2.2), (.1, 2.17), (.22, 2.14), (.24, 2.1), (0, 2.1)], g)]
+    # chain: two strands crossing, a lock where they meet
+    lnk = []
+    for side in (-1, 1):
+        path = [(side * (-125 + 250 * i / 400), 1.56 - 1.38 * i / 400) for i in range(401)]; P = [Vector(((R(z) + .06) * math.sin(math.radians(a)), -(R(z) + .06) * math.cos(math.radians(a)), z)) for a, z in path]; L = [0]
+        for a, c in zip(P, P[1:]): L.append(L[-1] + (c - a).length)
+        n = round(L[-1] / .205); 
+        for k in range(n + 1):
+            d = L[-1] * k / n; i = min(max(np.searchsorted(L, d), 1), 399); t = (P[i + 1] - P[i - 1]).normalized(); nr = Vector((P[i].x, P[i].y, 0)).normalized(); u = nr.cross(t).normalized(); nr = t.cross(u); a = math.radians(38 if k % 2 else -38); u2 = u * math.cos(a) + nr * math.sin(a); lw, ll = .078, .075
+            pts = [P[i] + t * (ll * s_ + lw * math.cos(q)) + u2 * lw * math.sin(q) for s_, q0 in ((1, -90), (-1, 90)) for q in [math.radians(q0 + 180 * j / 8) for j in range(9)]]
+            cu = bpy.data.curves.new('l', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = .036; cu.bevel_resolution = 5; sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1); sp.use_cyclic_u = True
+            for q, p_ in zip(sp.points, pts): q.co = (*p_, 1)
+            lnk.append(mesh(cu, g, angle=70))
+    lk = lock_parts(); e = group(lk, (90, 0, 0), (0, -1.16, .84), .40); chain = lnk + lk
+    front, back, tint = [body, frame_, collar, foot, line, rim] + ears, [inside, floor, rim_all, bail, grip] + caps, [collar, grip]
+    glass = [turn([(R(.15) - .03, .15), (R(1.42) - .03, 1.42)], pane(None, 0), False)]; half(glass[0]); f = glass[0].data.materials[0].node_tree.nodes['Fresnel']; f.inputs[0].default_value = 1.5
+    everything = front + back + lid + chain + glass; top = group([o for o in everything if o.parent is None] + [e], (-90 + 21, 0, 0))
+    s = bpy.context.scene; lo, hi = bounds(); w, h = (hi - lo) * 1.03; c = s.camera; c.location.x, c.location.y = (lo + hi) / 2; H = round(W * h / w / 2) * 2; c.data.ortho_scale = max(w, h); s.render.resolution_x, s.render.resolution_y = W, H; s.render.resolution_percentage = 200 if FINAL else 100
+    out = os.path.join(ROOT, 'assets/ui') if FINAL else '/tmp/sandbank-test/things'; os.makedirs(out, exist_ok=True)
+    def layer(show, hold=(), lit=(), opaque=False):
+        for o in everything: o.hide_render = o not in show and o not in hold and o not in lit; o.visible_camera = o in show or o in hold; o.is_holdout = o in hold
+        s.render.film_transparent = not opaque; bg = bpy.data.worlds[0]; t = time.time(); s.render.filepath = tmp = f'/tmp/sandbank-test/bucket.{os.getpid()}.png'; bpy.ops.render.render(write_still=True); im = Image.open(tmp).convert('RGBA'); os.remove(tmp); print(f'RENDERED layer in {time.time() - t:.0f}s', flush=True); return im
+    def save(im, n): im = im.resize((W, H), Image.LANCZOS) if im.size != (W, H) else im; im.save(f'{out}/{n}' + ('.webp' if FINAL else '.png'), **(dict(quality=92, method=6) if FINAL else {})); return im
+    K = s.render.resolution_percentage / 100; soft = lambda a, k: a.filter(ImageFilter.GaussianBlur(k * K)); dark = lambda a, v: (lambda b: (b.putalpha(a.point(lambda q: int(q * v))), b)[1])(Image.new('RGBA', a.size, (26, 16, 30, 0)))
+    F = layer(front, lit=back); B = layer(back, lit=[body])
+    if os.environ.get('DBG'): F.save('/tmp/sandbank-test/things/dF.png'); B.save('/tmp/sandbank-test/things/dB.png')
+    # the hole in the front = the window; it gets a soft inner shadow and real reflections
+    A = F.getchannel('A'); seed = A.point(lambda q: 255 if q > 127 else 0); cx, cy = [int(q) for q in ((0 - c.location.x) / c.data.ortho_scale * max(W, H) * K + W * K / 2, A.height * .68)]; ImageDraw.floodfill(seed, (cx, cy), 128); hole = seed.point(lambda q: 255 if q == 128 else 0); x0, y0, x1, y1 = hole.getbbox()
+    inner = ImageChops.multiply(ImageChops.offset(soft(ImageChops.invert(hole), 9), int(5 * K), int(8 * K)), soft(hole, 1)); G = layer(glass, hold=front, opaque=True); g3 = G.convert('RGB'); ga = ImageChops.multiply(ImageChops.lighter(ImageChops.lighter(*g3.split()[:2]), g3.split()[2]), soft(hole, .7)).point(lambda q: int(min(255, q * 1.0)))
+    ga = Image.fromarray((np.clip((lambda q: q - np.median(q[np.asarray(hole) > 0]) * 1.1)(np.asarray(ga, float)), 0, None) * 1.3).clip(0, 200).astype(np.uint8)); gl = Image.new('L', A.size, 0); dr = ImageDraw.Draw(gl); ww, hh = x1 - x0, y1 - y0
+    for a, b_, v in ((.10, .25, 105), (.30, .35, 80)): dr.polygon([(x0 + ww * (a + .20), y0), (x0 + ww * (b_ + .20), y0), (x0 + ww * b_, y1), (x0 + ww * a, y1)], fill=v)
+    fade = Image.linear_gradient('L').resize((A.width, hh)).transpose(Image.FLIP_TOP_BOTTOM); fd = Image.new('L', A.size, 0); fd.paste(fade, (0, y0)); gl = ImageChops.multiply(ImageChops.multiply(soft(gl, .8), fd), soft(hole, .7))
+    shine = Image.new('RGBA', A.size, (255, 250, 238, 0)); shine.putalpha(ImageChops.screen(ga, gl)); F = Image.alpha_composite(Image.alpha_composite(dark(inner, .6), shine), F)
+    halo = soft(ImageChops.lighter(A, ImageChops.lighter(hole, B.getchannel('A'))), 2.2).point(lambda q: min(255, int(q * 1.7))); B = Image.alpha_composite(dark(halo, .5), B)
+    for o in tint: o.data.materials[0] = white
+    rest = [o for o in front + back if o not in tint]; T = layer(tint, hold=rest); wet = mat('wet', '#000000', .22, coat=1)
+    for o in tint: o.data.materials[0] = wet
+    gs = np.asarray(soft(layer(tint, hold=rest).convert('L'), .6), float); ta = np.asarray(T, float); l_ = ta[..., :3].mean(-1); ok = ta[..., 3] > 200; l_ = 255 * np.clip(l_ / np.percentile(l_[ok], 70), 0, 1) ** 1.25
+    gs = np.clip((gs - np.percentile(gs[ok], 60)) / 90, 0, 1); T = Image.fromarray(np.dstack([l_, l_, l_, ta[..., 3] * (1 - .6 * gs)]).round().astype(np.uint8), 'RGBA')
+    for o in tint: o.data.materials[0] = cr
+    Ld = layer(lid, lit=front + [inside, floor]); C_ = layer(chain, hold=[body, collar, foot, rim, rim_all, inside, line]); ca = C_.getchannel('A'); C_ = Image.alpha_composite(dark(ImageChops.multiply(ImageChops.offset(soft(ca, 4), int(3 * K), int(6 * K)), ImageChops.lighter(A, hole)), .6), C_)
+    for n, im in (('bucket', F), ('bucket-back', B), ('bucket-tint', T), ('bucket-lid', Ld), ('bucket-chain', C_)): save(im, n)
+    px = lambda v: ((v.x - c.location.x) / c.data.ortho_scale * max(W, H) + W / 2, H / 2 - (v.y - c.location.y) / c.data.ortho_scale * max(W, H)); ml, mr = [px(top.matrix_world @ Vector((k * (R(HT) - .07), 0, 1.79))) for k in (-1, 1)]
+    json.dump(dict(w=W, h=H, window=[round(q / K) for q in (x0, y0, x1 - x0, y1 - y0)], mouth=[round(ml[0]), round(ml[1]), round(mr[0] - ml[0])]), open(f'{out}/bucket.json', 'w')); print('RENDERED', open(f'{out}/bucket.json').read(), flush=True)
 
 # ---------------------------------------------------------------- the sign
 def glyphs(word, H, x0=0, y0=0, gap=0):
@@ -334,48 +417,65 @@ def glyphs(word, H, x0=0, y0=0, gap=0):
         bpy.data.objects.remove(o); xs = [p[0] for l in L for p in l]; out.append([[(px - min(xs) + x, py) for px, py in l] for l in L]); x += max(xs) - min(xs) + gap
     dx = x0 - (x - gap) / 2; return [[[(px + dx, py + y0) for px, py in l] for l in L] for L in out]
 
-def union(shapes, m, voxel):
-    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in shapes]; bpy.context.view_layer.objects.active = shapes[0]; bpy.ops.object.join(); o = bpy.context.object
-    a = o.modifiers.new('r', 'REMESH'); a.mode = 'VOXEL'; a.voxel_size = voxel; a.use_smooth_shade = True; b = o.modifiers.new('s', 'SMOOTH'); b.factor = .5; b.iterations = 6; return put(o, m)
+def weld(o):
+    import bmesh; b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-4); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free(); return o
+
+def grow(letters, d, K=90):
+    """One solid outline, d around all letters together: drawn fat in an image, then traced back."""
+    X0, Y0 = -5, -4; W, Hh = 10 * K, 8 * K; im = Image.new('L', (W, Hh), 0); dr = ImageDraw.Draw(im); q = lambda p: ((p[0] - X0) * K, (p[1] - Y0) * K)
+    for L in letters:
+        for l in L:
+            P = [q(p) for p in l]; dr.polygon(P, fill=255); R = d * K
+            for a, b in zip(P, P[1:] + P[:1]): dr.line((a, b), fill=255, width=round(2 * R)); dr.ellipse((a[0] - R, a[1] - R, a[0] + R, a[1] + R), fill=255)
+    A = np.asarray(im.filter(ImageFilter.GaussianBlur(.05 * K)), float) / 255 - .5; nxt = {}
+    I = A > 0; cells = I[:-1, :-1].astype(int) + 2 * I[:-1, 1:] + 4 * I[1:, 1:] + 8 * I[1:, :-1]; E = {1: 'LT', 2: 'TR', 3: 'LR', 4: 'RB', 5: 'LTRB', 6: 'TB', 7: 'LB', 8: 'BL', 9: 'BT', 10: 'TRBL', 11: 'BR', 12: 'RL', 13: 'RT', 14: 'TL'}
+    def pt(x, y, e):
+        (x0, y0), (x1, y1) = {'T': ((x, y), (x + 1, y)), 'B': ((x, y + 1), (x + 1, y + 1)), 'L': ((x, y), (x, y + 1)), 'R': ((x + 1, y), (x + 1, y + 1))}[e]; t = A[y0, x0] / (A[y0, x0] - A[y1, x1]); return (round(x0 + (x1 - x0) * t, 4), round(y0 + (y1 - y0) * t, 4))
+    for y, x in np.argwhere((cells > 0) & (cells < 15)):
+        e = E[int(cells[y, x])]
+        for k in range(0, len(e), 2): nxt[pt(x, y, e[k])] = pt(x, y, e[k + 1])
+    loops = []
+    while nxt:
+        a, b = nxt.popitem(); l = [a]
+        while b in nxt: l.append(b); b = nxt.pop(b)
+        loops.append(l)
+    return [(x / K + X0, y / K + Y0) for x, y in max(loops, key=len)[::3]]
 
 def logo():
     """Every letter is a little vault: brass wall, cream enamel back, glass front, and one bank of sand running through the word."""
-    H = 2.0; rows = [('SAND', .14), ('BANK', -H - .14 - .02)]; s = stage(1640, 1120, 7.6, 128, cam=(0, 0, 20)); s.render.resolution_percentage = 100 if FINAL else 40
-    g, cr, parts, L = gold(.18), enamel(CREAM), [], []; pn = pane(None, 0)
+    H = 2.0; rows = [('SAND', .12), ('BANK', -H - .12)]; s = stage(1640, 1120, 7.6, 96, exposure=-.1); s.render.resolution_percentage = 100 if FINAL else 32
+    g, cr, parts, L = gold(.18), mat('cream', CREAM, .3, coat=1, emit=.4), [], []; pn = pane(None, 0)
     for r_, (word, y0) in enumerate(rows):
         m = strata([(y0 + .42, SANDS['violet']), (y0 + .80, SANDS['sea']), (y0 + 1.18, SANDS['coral']), (y0 + 3, SANDS['sun'])], 26, .07, 1.9, .03 * (-1) ** r_, .05)
         top = lambda x: y0 + 1.50 + .10 * math.sin(x * 1.5 + r_ * 2) + .05 * math.sin(x * 3.7 + 1)
-        for G in glyphs(word, H, 0, y0, .13):
+        for G in glyphs(word, H, 0, y0, .16):
             L.append(G); parts += [shape(G, .1, .02, cr, 0, inset=.02), shape(G, .52, .055, g, .2, rim=True, seg=6), shape(G, .03, .012, pn, .36, inset=.05)]
-            sd = shape(G, .3, .05, None, .17, inset=.045); xs = [i / 40 * 8 - 4 for i in range(41)]; cut = shape([[(-4, y0 - 1), (4, y0 - 1)] + [(x, top(x)) for x in xs[::-1]]], 2, 0, None); cut.hide_render = True
+            sd = weld(shape(G, .3, .04, None, .17, inset=.05)); xs = [i / 40 * 8 - 4 for i in range(41)]; cut = weld(shape([[(-4, y0 - 1), (4, y0 - 1)] + [(x, top(x)) for x in xs[::-1]]], 2, 0, None)); cut.hide_render = True
             b = sd.modifiers.new('b', 'BOOLEAN'); b.object = cut; b.operation = 'INTERSECT'; b.solver = 'EXACT'; k = sd.modifiers.new('v', 'BEVEL'); k.width = .03; k.segments = 3; k.limit_method = 'ANGLE'; k.angle_limit = math.radians(50); put(sd, m, False); parts.append(sd)
-    v = .03 if FINAL else .045
-    parts.append(union([shape(G, .34, .08, None, -.22, inset=-.17) for G in L], mat('ink', INK, .28, coat=1, vary=.05), v)); parts.append(union([shape(G, .34, .08, None, -.36, inset=-.25) for G in L], g, v))
+    parts += [shape([grow(L, .2)], .4, .09, mat('ink', INK, .25, coat=1, vary=.05), -.2), shape([grow(L, .3)], .44, .1, g, -.36)]
     group(parts, (-9, 5, 0)); shot('assets/ui/logo.webp', (1500, 0), 8, .45)
 
 # ---------------------------------------------------------------- app icon
 def icon():
     """Pinch up to his belly in savings, holding up a coin, in front of an enamel sunburst. One scene, two framings."""
     import crab as C
-    s = stage(1024, 1024, 3.7, 160, sun=2.0); before = set(bpy.data.objects); P = C.Pinch()
-    P.pose(mouth=(.36, .26, .18, 0, .04, 0), lids=(.02, .02), low=(.25, .25), look=(.10, .05), big=(1.20, -.60, 1.34, .02, .0, .0, .34), small=(-1.20, -.60, 1.05, -.12, 0, -.25, .34), visor=(0, .05, .03), twist=.0, roll=.02)
+    s = stage(1024, 1024, 3.7, 96, sun=2.0, exposure=-.3); before = set(bpy.data.objects); P = C.Pinch()
+    P.pose(mouth=(.36, .26, .18, 0, .04, 0), lids=(.02, .02), low=(.25, .25), look=(.10, .05), big=(1.20, -.60, 1.16, .02, .0, .0, .42), small=(-1.20, -.60, 1.05, -.12, 0, -.25, .34), visor=(0, .05, .03), twist=.0, roll=.02)
     e = group([o for o in bpy.data.objects if o not in before], (-90, 0, 0)); e.location = (0, -1.45, 0)
     ray = [enamel('#12707F'), enamel('#2FA9B4')]; n = 24
     for i in range(n):
         a, b = (i - .5) / n * math.tau, (i + .5) / n * math.tau; w = shape([[(0, 0), (6 * math.cos(a), 6 * math.sin(a)), (6 * math.cos(b), 6 * math.sin(b))]], .3, .03, ray[i % 2], -2.4); w.location.y = -.35
     xs = [i / 60 * 8 - 4 for i in range(61)]; top = lambda x: -.98 + .07 * math.sin(x * 2.1 + .6) + .03 * math.sin(x * 5)
-    m = strata([(-1.62, SANDS['violet']), (-1.28, SANDS['white']), (3, SANDS['sun'])], 15, .05, 2.2, .04, .05); shape([[(-4, -4), (4, -4)] + [(x, top(x)) for x in xs[::-1]]], 2.6, .16, m, .2, seg=8)
-    c = group(coin_parts(), (-4, -10, 8), (1.31, .95, .62), .36)
-    for name, size, view, kind in (('icon-512', 512, 3.7, 'round'), ('icon-180', 180, 3.7, ''), ('mask-512', 512, 4.55, '')):
-        s.camera.data.ortho_scale = view
-        def post(im):
-            im = im.convert('RGB').convert('RGBA')
-            if kind: k = Image.new('L', (2048, 2048), 0); ImageDraw.Draw(k).rounded_rectangle((0, 0, 2047, 2047), 460, fill=255); im.putalpha(k.resize(im.size, Image.LANCZOS))
-            if name == 'icon-512': im.resize((192, 192), Image.LANCZOS).save(os.path.join(ROOT, 'app/icon-192.png') if FINAL else '/tmp/sandbank-test/things/icon-192.png')
-            return im
-        shot(f'app/{name}.png', (size, size), 0, 0, False, post=post)
+    m = strata([(-1.60, SANDS['violet']), (-1.28, SANDS['sea']), (3, SANDS['sun'])], 15, .05, 2.2, .04, .05, .3); shape([[(-4, -4), (4, -4)] + [(x, top(x)) for x in xs[::-1]]], 2.6, .16, m, .2, seg=8)
+    c = group(coin_parts(), (-4, -10, 8), (1.27, 1.13, .66), .40)
+    save = lambda im, n: im.save(os.path.join(ROOT, 'app', n + '.png') if FINAL else f'/tmp/sandbank-test/things/{n}.png')
+    def every(im):
+        im = im.convert('RGB'); save(im.resize((180, 180), Image.LANCZOS), 'icon-180'); k = Image.new('L', (2048, 2048), 0); ImageDraw.Draw(k).rounded_rectangle((0, 0, 2047, 2047), 460, fill=255)
+        im = im.convert('RGBA'); im.putalpha(k.resize(im.size, Image.LANCZOS)); save(im.resize((192, 192), Image.LANCZOS), 'icon-192'); return im
+    shot('app/icon-512.png', (512, 512), 0, 0, False, post=every)
+    s.camera.data.ortho_scale = 4.75; shot('app/mask-512.png', (512, 512), 0, 0, False, post=lambda im: im.convert('RGB'))
 
 ITEMS = {'coin': coin, 'pearl': pearl, 'bar': bar, 'key': key, 'shell': shell, 'gem': gem, 'tool-pinch': tool_pinch, 'tool-tilt': tool_tilt, 'tool-swap': tool_swap, 'star-on': lambda: star(True), 'star-off': lambda: star(False),
-         'medal-open': lambda: medal('open'), 'medal-done': lambda: medal('done'), 'medal-locked': lambda: medal('locked'), 'lock': lock, 'logo': logo, 'icon': icon}
+         'medal-open': lambda: medal('open'), 'medal-done': lambda: medal('done'), 'medal-locked': lambda: medal('locked'), 'lock': lock, 'bucket': bucket, 'logo': logo, 'icon': icon}
 if __name__ == '__main__':
     for name in (sys.argv[1:] or ITEMS): ITEMS[name]()

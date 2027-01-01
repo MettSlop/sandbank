@@ -195,7 +195,7 @@ REST = dict(
     by=0, bx=0, breath=0,                                                     # body on its legs
     eye=(0, 0), look=(0, .0), lids=(.15, .15), low=(0, 0), brow=(0, 0), pupil=1, apart=0, ext=(0, 0),   # lids: 0 open .. 1 shut, per eye; brow + = worried
     visor=(0, 0, 0), bow=0, bowz=0,
-    mouth=(.33, .065, .15, 0, 0, .05),                                         # half width, open, smile, x, z, smirk
+    mouth=(.35, .08, .175, 0, 0, .05),                                         # half width, open, smile, x, z, smirk
     big=(1.28, -.36, 1.02, -.10, .0, .0, .22), small=(-1.24, -.56, .86, -.02, 0, -.25, .24),   # wrist x y z (body space), lean, tip to viewer, turn, open
     feet=[0] * 6, drop=-1)
 LEGS = [(s, k) for s in (-1, 1) for k in range(3)]
@@ -204,7 +204,7 @@ HIP = [(.62, -.30, -.38), (.76, .0, -.34), (.76, .30, -.30)]; KNEE = [(1.10, -.6
 class Pinch:
     def __init__(s, speck=1.0):
         s.skin = skin(speck=speck); s.lid = skin('lid', speck=.5); s.lips = skin('lips', speck=0); s.cloth = mat('linen', '#FFF6E6', .75, sheen=.3, bump=.25, bump_scale=90); s.ink = painted('satin', rough=.42, sheen=.3, coat=.25, bump=.1, bump_scale=60); s.brass = brass()
-        s.dark = mat('mouth', '#5A0F1C', .5, coat=.3); s.pink = mat('tongue', '#F2647A', .35, coat=.6, sss=.3); s.white = painted('eye', rough=.15, coat=1, sss=.0); s.glint = mat('glint', '#ffffff', emit=3.2); s.green = celluloid()
+        s.dark = mat('mouth', '#7A1626', .5, coat=.3); s.pink = mat('tongue', '#F2647A', .35, coat=.6, sss=.3); s.white = painted('eye', rough=.15, coat=1, sss=.0); s.glint = mat('glint', '#ffffff', emit=3.2); s.green = celluloid()
         # body
         d, F = sphere_dirs(7 if FINAL else 6); v, c = shell_shape(d); s.body = mesh('body', v, F, c, s.skin); s.body.data.materials.append(s.dark); s.tree = BVHTree.FromPolygons(v.tolist(), F.tolist())
         s.cut = mesh('mouthcut', np.zeros((28 * 48, 3)), [f[::-1] for f in rings(28, 48)] + [tuple(range(48)), tuple(range(27 * 48, 28 * 48))[::-1]], None, s.dark); s.cut.hide_render = True; s.cut.display_type = 'WIRE'
@@ -221,7 +221,7 @@ class Pinch:
         dv, dn = dome(1.5, EYE_R * 1.03, EYE_R * 1.13)
         for k in (-1, 1):
             e = dict(k=k, ball=mesh('eye', ev, rings(n, seg), None, s.white), up=mesh('lid', dv, rings(dn, 96), None, s.lid), lo=mesh('lid', dv, rings(dn, 96), None, s.lid), stalk=Tube('stalk', [(0, .24), (.18, .165), (.5, .13), (.8, .15), (1, .19)], [(0, CORAL), (.5, '#F4674A'), (1, CORAL)], s.skin, n=32))
-            paint(e['up'].data, col('#EC5138')); paint(e['lo'].data, col('#F2644B'))
+            edge = np.repeat(np.exp(-((np.arange(dn) - dn / 2) / 9.0) ** 4), 96); paint(e['up'].data, mixc(col('#F4583D'), col('#6E0F14'), edge)); paint(e['lo'].data, mixc(col('#F96A4E'), col('#C5392C'), .6 * edge))
             e['g'] = [mesh('glint', *s.disc(r), None, s.glint) for r in (.072, .034)]; s.eyes.append(e)
         # eyeshade
         s.visor_parts()
@@ -283,9 +283,9 @@ class Pinch:
             mid = (base + c_) / 2 + Vector((k * .02 - p['eye'][0] * .25, .03, 0)); e['stalk'].set([base, mid, c_ + Vector((0, .02, -EYE_R * .8))], W_)
             lid, low, brow = p['lids'][i], p['low'][i], p['brow'][i]; E = W_ @ M(c_)
             lx, lz = p['look']; e['ball'].matrix_world = E @ M((0, 0, 0), (-lz, 0, lx - k * .06)); s.iris(e['ball'], p['pupil'])
-            lowe = max(lerp(-58, -34, lid), lerp(-58, -12, low)); upe = lerp(56, lowe + 1, lid); half = math.radians(lerp(76, 90, lid)); off = half - math.pi / 2
-            dv, _ = dome(half, EYE_R * 1.03, EYE_R * 1.13); move(e['up'], dv); up = math.radians(90 - upe) ; e['up'].matrix_world = E @ Matrix.Rotation(k * brow, 4, 'Y') @ Matrix.Rotation(math.radians(upe) + half - math.pi / 2 - 0, 4, 'X').inverted()
-            dv, _ = dome(math.radians(lerp(74, 90, max(lid, low * .6))), EYE_R * 1.025, EYE_R * 1.115); move(e['lo'], dv); hl = math.radians(lerp(74, 90, max(lid, low * .6)))
+            lowe = max(lerp(-58, -27, lid), lerp(-58, -12, low)); upe = lerp(56, lowe + 1, lid); half = math.radians(lerp(76, 90, lid)); off = half - math.pi / 2
+            dv, _ = dome(half, EYE_R * 1.03, EYE_R * 1.135); move(e['up'], dv); up = math.radians(90 - upe) ; e['up'].matrix_world = E @ Matrix.Rotation(k * brow, 4, 'Y') @ Matrix.Rotation(math.radians(upe) + half - math.pi / 2 - 0, 4, 'X').inverted()
+            dv, _ = dome(math.radians(lerp(74, 90, max(lid, low * .6))), EYE_R * 1.02, EYE_R * 1.085); move(e['lo'], dv); hl = math.radians(lerp(74, 90, max(lid, low * .6)))
             e['lo'].matrix_world = E @ Matrix.Rotation(-k * brow * .3, 4, 'Y') @ Matrix.Rotation(math.radians(-lowe) + hl - math.pi / 2, 4, 'X') @ Matrix.Rotation(math.pi, 4, 'X')
             for g, (gx, gz) in zip(e['g'], ((-.27, .30), (.24, -.26))):
                 q = Matrix.Rotation(lx * .55 - k * .06, 4, 'Z') @ Matrix.Rotation(-lz * .55, 4, 'X') @ Matrix.Rotation(gx, 4, 'Z').inverted().inverted() @ Matrix.Rotation(-gz, 4, 'X'); g.matrix_world = E @ q @ M((0, -EYE_R * 1.032, 0)); g.hide_render = lid > .7
@@ -334,21 +334,21 @@ def note(**k):
     f = os.path.join(ROOT, OUT, 'crab.json'); os.makedirs(os.path.dirname(f), exist_ok=True); j = json.load(open(f)) if os.path.exists(f) else {}
     j.update(w=W, h=H); j['anims'] = {**j.get('anims', {}), **k.pop('anims', {})}; j.update(k); json.dump(j, open(f, 'w'), indent=1)
 
-def droplets(P, n=70):
+def droplets(P, n=46):
     """Beads of sea water on the shell, away from the face."""
     m = bpy.data.materials.new('water'); m.use_nodes = True; nn, l = m.node_tree.nodes, m.node_tree.links; t, g, x, f = nn.new('ShaderNodeBsdfTransparent'), nn.new('ShaderNodeBsdfGlossy'), nn.new('ShaderNodeMixShader'), nn.new('ShaderNodeFresnel')
-    f.inputs[0].default_value = 1.6; g.inputs['Roughness'].default_value = .04; t.inputs[0].default_value = (1, .93, .9, 1); l.new(f.outputs[0], x.inputs[0]); l.new(t.outputs[0], x.inputs[1]); l.new(g.outputs[0], x.inputs[2]); l.new(x.outputs[0], nn['Material Output'].inputs[0])
+    f.inputs[0].default_value = 1.38; g.inputs['Roughness'].default_value = .04; t.inputs[0].default_value = (1, 1, 1, 1); l.new(f.outputs[0], x.inputs[0]); l.new(t.outputs[0], x.inputs[1]); l.new(g.outputs[0], x.inputs[2]); l.new(x.outputs[0], nn['Material Output'].inputs[0])
     rng = np.random.default_rng(11); k = 0
     while k < n:
         d = rng.normal(size=3); d[2] = abs(d[2]) * .9 - .12; d[1] = -abs(d[1]); d /= np.linalg.norm(d); p, q = P.tree.ray_cast(Vector(d * 4), Vector(-d))[:2]
-        if p is None or (abs(p.x) < .62 and -.3 < p.z < .5): continue
-        r = .014 + .034 * rng.random() ** 2.5; bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1); o = put(bpy.context.object, m); k += 1
+        if p is None or abs(p.x) > .86 or (abs(p.x) < .62 and -.3 < p.z < .5): continue
+        r = .012 + .026 * rng.random() ** 2.5; bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1); o = put(bpy.context.object, m); k += 1
         o.matrix_world = P.body.matrix_world @ M(p) @ Vector((0, 0, 1)).rotation_difference(q).to_matrix().to_4x4() @ M((0, 0, r * .12), (0, 0, 0), (r, r * (1 + .3 * rng.random()), r * .55))
 
 def coin(P):
     """His first gold coin, held up in the small claw."""
-    c = lathe([(1e-3, .022), (.10, .022), (.112, .032), (.125, .022), (.205, .020), (.215, .036), (.242, .038), (.252, .028), (.254, 0), (.252, -.028), (.242, -.038), (1e-3, -.03)], m=mat('gold', '#FFC23A', .2, 1, bump=.06, bump_scale=10))
-    c.matrix_world = P.claws['small']['parts'][0].matrix_world @ M((.04, -.02, 1.30), (math.pi / 2 - .12, 0, .22), (1.5, 1.5, 1.5)); return c
+    c = lathe([(1e-3, .022), (.10, .022), (.112, .032), (.125, .022), (.205, .020), (.215, .036), (.242, .038), (.252, .028), (.254, 0), (.252, -.028), (.242, -.038), (1e-3, -.03)], m=mat('gold', '#FFCF55', .24, 1, bump=.06, bump_scale=10))
+    c.matrix_world = P.claws['small']['parts'][0].matrix_world @ M((.04, -.02, 1.38), (math.pi / 2 - .42, 0, -.18), (1.8, 1.8, 1.8)); return c
 
 HERO = dict(roll=-.035, twist=.05, lids=(.10, .10), low=(.30, .30), brow=(-.10, -.10), look=(.06, .05), mouth=(.35, .19, .17, 0, .02, .03), ext=(0, .03), visor=(0, .01, .05),
     big=(1.34, -.42, 1.20, .06, .0, .0, .34), small=(-1.24, -.66, 1.12, -.14, 0, -.2, .40), bow=-.04)
@@ -369,30 +369,30 @@ BIG, SMALL = REST['big'], REST['small']
 def idle(f, n):
     u = f / n; b = wob(u, 2); bl = K(f, (23, .15), (24.2, 1), (25, 1), (27.5, .15)); tick = K(f, (29, .24), (30, .03), (31, .24), (32, .03), (33.5, .24)); g = K(f, (6, 0), (8, 1), (22, 1), (24, 0))
     return dict(breath=.022 * b, by=.022 * wob(u, 2, .5), roll=.018 * wob(u, 1, .4), lids=(bl, bl), look=(.30 * g, .06 * g), eye=(.03 * g, .018 * wob(u, 2, 1.0)), ext=(.0, .03 * g), brow=(-.05 * g, .10 * g),
-        big=add(BIG, .012 * wob(u, 2, 1.1), 0, .035 * wob(u, 2, 1.1), .05 * wob(u, 2, 1.7), 0, 0, .05 * wob(u, 1, 1)), small=add(SMALL, 0, 0, .03 * wob(u, 2, 1.4), .05 * wob(u, 2, 2) , 0, 0, tick - .24), mouth=(.33, .065, .15 + .012 * b, 0, 0, .05 + .02 * g))
+        big=add(BIG, .012 * wob(u, 2, 1.1), 0, .035 * wob(u, 2, 1.1), .05 * wob(u, 2, 1.7), 0, 0, .05 * wob(u, 1, 1)), small=add(SMALL, 0, 0, .03 * wob(u, 2, 1.4), .05 * wob(u, 2, 2) , 0, 0, tick - .24), mouth=(.35, .08, .175 + .012 * b, 0, 0, .05 + .02 * g))
 
 def cheer(f, n):
     z = K(f, (5, 0), (6, .05)) if f < 6 else max(0, .26 - .26 * ((f - 10) / 4.1) ** 2) if f < 14.2 else max(0, .10 - .10 * ((f - 17) / 2.6) ** 2)
     sq = K(f, (0, 0), (4, -.17), (6.5, .13), (10, .02), (13, .08), (15, -.16), (17.5, .05), (20.5, -.06), (23, .02), (25, 0)); up = K(f, (0, 0), (4, -.35), (8, 1), (17, 1), (25, 0)); hap = K(f, (1, 0), (4, .5), (8, 1), (18, 1), (24, 0)); fl = wob(f, .19) * K(f, (8, 0), (10, 1), (16, 1), (19, 0))
-    tk = K(f, (5, 0), (7, -.05), (10, .13), (13.5, -.02), (14.5, 0)); return dict(z=z, sq=sq, roll=.05 * fl, lids=(lerp(.15, .0, hap),) * 2 if f > 5 else (K(f, (0, .15), (4, .55)),) * 2, low=(.95 * hap,) * 2, look=(0, .12 * hap), brow=(-.12 * hap,) * 2,
-        mouth=(.33 + .03 * hap, .065 + .27 * hap, .15 + .05 * hap, 0, .05 * hap, .05 * (1 - hap)), visor=(0, K(f, (6, 0), (11.5, .15), (15.5, 0), (18, .05), (20, 0)), .10 * K(f, (7, 0), (11, 1), (16, -.5), (20, 0))),
-        big=add(BIG, .15 * up, 0, .40 * up, .20 * up + .22 * fl, 0, 0, .42 * hap * (1 + .5 * fl)), small=add(SMALL, -.06 * up, .1 * up, .66 * up, -.18 * up + .22 * fl, 0, .2 * up, .42 * hap * (1 - .5 * fl)), feet=[tk * (1 + .5 * (i % 3)) for i in range(6)])
+    tk = K(f, (5, 0), (7, -.05), (10, .13), (13.5, -.02), (14.5, 0)); return dict(z=z, sq=sq, roll=.05 * fl, lids=(lerp(.15, .0, hap),) * 2 if f > 5 else (K(f, (0, .15), (4, .55)),) * 2, low=(.72 * hap,) * 2, look=(0, .12 * hap), brow=(.10 * hap,) * 2,
+        mouth=(.35 + .02 * hap, .08 + .255 * hap, .175 + .05 * hap, 0, .05 * hap, .05 * (1 - hap)), visor=(0, K(f, (6, 0), (11.5, .15), (15.5, 0), (18, .05), (20, 0)), .10 * K(f, (7, 0), (11, 1), (16, -.5), (20, 0))),
+        big=add(BIG, .09 * up, 0, .42 * up, .20 * up + .22 * fl, 0, 0, .42 * hap * (1 + .5 * fl)), small=add(SMALL, -.06 * up, .1 * up, .66 * up, -.18 * up + .22 * fl, 0, .2 * up, .42 * hap * (1 - .5 * fl)), feet=[tk * (1 + .5 * (i % 3)) for i in range(6)])
 
 def worry(f, n):
     w = K(f, (0, 0), (3, -.25), (8, 1)); u = (f - 8) / (n - 8); j = (1 if int(f) % 2 else -1) * w * (f > 5); look = K(f, (0, 0.), (4, 0.), (8, -.42), (16, -.42), (18, .42), (26, .42), (28, -.42), (40, -.42)); nib = .5 + .5 * wob(u, 4)
     bl = K(f, (16, 0), (17, 1), (18, 0), (26, 0), (27, 1), (28, 0)); return dict(x=.008 * j, sq=-.07 * w, by=-.06 * w + .012 * wob(u, 4) * w, pitch=.05 * w, breath=.02 * wob(u, 4) * w, lids=(max(lerp(.15, .24, w), bl),) * 2, low=(0, 0), brow=(.50 * w,) * 2, pupil=1 - .30 * w, look=(look * max(w, 0), .05 * w),
-        eye=(.05 * look * w, -.02 * w), visor=(0, .07 * w, -.10 * w), mouth=(.33 - .11 * w, .065 + .085 * w + .03 * nib * w, .15 - .25 * w, 0, .05 * w, .05 * (1 - w)),
+        eye=(.05 * look * w, -.02 * w), visor=(0, .07 * w, -.10 * w), mouth=(.35 - .12 * w, .08 + .08 * w + .03 * nib * w, .175 - .275 * w, 0, .05 * w, .05 * (1 - w)),
         big=add(BIG, -.22 * w, -.55 * w, (-.42 + .03 * nib) * w, -.42 * w + .02 * j, .25 * w, .25 * w, (-.10 + .12 * nib) * w), small=add(SMALL, .34 * w, -.46 * w, (-.28 + .03 * (1 - nib)) * w, .50 * w - .02 * j, .2 * w, -.1 * w, (-.1 + .14 * (1 - nib)) * w), drop=(f - 8) / (n - 8) if f >= 8 else -1)
 
 def pinch(f, n):
     c = K(f, (0, BIG), (5, add(BIG, .12, .05, .34, .30, -.15, 0, .50)), (9, (1.00, -1.15, .98, -.30, 2.05, 0, .62)), (10.2, (.98, -1.15, .90, -.30, 2.2, 0, -.04)), (12, (.98, -1.15, .99, -.30, 2.1, 0, .5)), (13.3, (.98, -1.15, .89, -.30, 2.2, 0, -.04)), (16.5, (.98, -1.12, .95, -.28, 2.1, 0, -.04)), (23, BIG))
     d = K(f, (0, 0), (5, -.5), (9, 1), (16, 1), (22, 0)); sq = K(f, (0, 0), (5, .05), (9.5, -.08), (12, -.01), (13.5, -.07), (16, 0), (20, .02), (23, 0)); l = K(f, (1, .15), (4, 0), (8, .22), (15, .22), (17, .5), (20, .45), (23, .15)); return dict(sq=sq, roll=.09 * d, twist=.14 * d, pitch=.07 * max(d, 0), by=-.03 * max(d, 0), big=c, lids=(l, l), look=(K(f, (0, 0), (4, .30), (8, .32), (16, .30), (19, 0)), K(f, (0, 0), (4, .30), (8, -.50), (16, -.45), (19, 0))), low=(.35 * max(d, 0),) * 2,
-        brow=(-.14 * abs(d),) * 2, mouth=(.33 - .05 * max(d, 0), .065, .15, .03 * d, 0, .05 + .05 * max(d, 0)), small=add(SMALL, -.03 * d, 0, .05 * d, -.15 * d, 0, 0, 0), eye=(.05 * d, 0))
+        brow=(-.14 * abs(d),) * 2, mouth=(.35 - .05 * max(d, 0), .08, .175, .03 * d, 0, .05 + .05 * max(d, 0)), small=add(SMALL, -.03 * d, 0, .05 * d, -.15 * d, 0, 0, 0), eye=(.05 * d, 0))
 
 def wave(f, n):
     w = K(f, (0, 0), (3, -.22), (8, 1), (22, 1), (29, 0)); e = K(f, (7, 0), (9, 1), (20, 1), (23, 0)); s1, s2 = wob(f - 8, 1 / 5.0), wob(f - 8, 1 / 5.0, .9); hap = K(f, (3, 0), (8, 1), (23, 1), (28, 0)); bl = K(f, (14, 0), (15, 1), (15.6, 1), (17, 0))
-    return dict(sq=K(f, (0, 0), (3, -.06), (7, .05), (10, 0), (22, 0), (26, -.03), (29, 0)) + .012 * s2 * e, roll=-.05 * w + .025 * s2 * e, bx=-.03 * w, lids=(max(.15 - .11 * hap, bl),) * 2, low=(.6 * hap,) * 2, look=(.08 * w, .08 * hap), brow=(-.10 * hap,) * 2,
-        mouth=(.33 + .02 * hap, .065 + .20 * hap, .15 + .04 * hap, 0, .03 * hap, .05 * (1 - hap)), big=add(BIG, .17 * w + .10 * s1 * e, 0, .46 * w - .03 * abs(s1) * e, .16 * w + .34 * s2 * e, 0, 0, .28 * hap + .16 * s2 * e), small=add(SMALL, .0, 0, .03 * s2 * e, -.08 * w, 0, 0, 0), eye=(.02 * s1 * e, 0))
+    return dict(sq=K(f, (0, 0), (3, -.06), (7, .05), (10, 0), (22, 0), (26, -.03), (29, 0)) + .012 * s2 * e, roll=-.05 * w + .025 * s2 * e, bx=-.05 * w, lids=(max(.15 - .11 * hap, bl),) * 2, low=(.6 * hap,) * 2, look=(.08 * w, .08 * hap), brow=(.05 * hap,) * 2,
+        mouth=(.35 + .01 * hap, .08 + .19 * hap, .175 + .04 * hap, 0, .03 * hap, .05 * (1 - hap)), big=add(BIG, .03 * w + .07 * s1 * e, 0, .48 * w - .03 * abs(s1) * e, .16 * w + .34 * s2 * e, 0, 0, .28 * hap + .16 * s2 * e), small=add(SMALL, .0, 0, .03 * s2 * e, -.08 * w, 0, 0, 0), eye=(.02 * s1 * e, 0))
 
 ANIMS = dict(idle=(idle, 42, 12, True, 0), cheer=(cheer, 26, 22, False, 0), worry=(worry, 32, 15, True, 8), pinch=(pinch, 24, 20, False, 0), wave=(wave, 30, 17, False, 0))   # function, frames, fps, loop, first frame of the loop
 
@@ -418,7 +418,7 @@ if __name__ == '__main__':
         w = int(E('WPX', 420)); s = stage(w, w * H // W); s.cycles.samples = int(E('SPP', 16)); P = Pinch(); P.pose(**(frames(a[1])[int(a[2])] if len(a) > 2 else eval('dict(%s)' % (a[1] if len(a) > 1 else ''))))
         o = '/tmp/sandbank-test/crab-look.png'; on(Image.open(shot(o))).save(o)
     elif kind in ANIMS:                                   # a finished sheet
-        fn, n, fps, loop, frm = ANIMS[kind]; cols = 6; s = stage(W, H); s.cycles.samples = int(E('SPP', 32)); P = Pinch(); ims = []
+        fn, n, fps, loop, frm = ANIMS[kind]; cols = 6; s = stage(W, H); s.cycles.samples = int(E('SPP', 24)); P = Pinch(); ims = []
         for i, p in enumerate(frames(kind)):
             f = f'{TMP}/{kind}-{i:02}.png'
             if not (os.path.exists(f) and os.path.getmtime(f) > os.path.getmtime(__file__)): P.pose(**p); shot(f)
@@ -448,6 +448,6 @@ if __name__ == '__main__':
         for q in a[1:]: n, f = q.split(':'); P.pose(**(frames(n)[int(f)])); ims.append(Image.open(shot(f'{TMP}/some.png')).convert('RGBA'))
         on(sheet(ims, 4)).save('/tmp/sandbank-test/crab-some.png')
     elif kind == 'strip':                                 # strip cheer 2  (every 2nd frame)
-        s = stage(180, 150); s.cycles.samples = 8; P = Pinch(); fs = frames(a[1])[::int(a[2]) if len(a) > 2 else 1]; ims = []
+        s = stage(180, 160); s.cycles.samples = 8; P = Pinch(); fs = frames(a[1])[::int(a[2]) if len(a) > 2 else 1]; ims = []
         for p in fs: P.pose(**p); ims.append(Image.open(shot(f'{TMP}/strip.png')).convert('RGBA'))
         on(sheet(ims, 6)).save(f'/tmp/sandbank-test/crab-{a[1]}.png')

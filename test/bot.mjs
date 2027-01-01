@@ -1,80 +1,57 @@
-// Plays the levels with a sensible bot: looks one piece ahead, likes long veins, fears the ceiling.
-//   node test/bot.mjs            all levels, 4 games each
-//   node test/bot.mjs 13-24 8    levels 13 to 24, 8 games each
-//   node test/bot.mjs 1-60 4 lazy    always drops in the middle (this should not be good enough later on)
-//   node test/bot.mjs endless 3
+// Plays the levels. Three players:
+//   calm  rubs what the buckets ask for, digs on when nothing does, uses a tool when the counter gets full
+//   loose the same, but sloppy: rubs too much, digs anywhere, never thinks of the tools
+//   wild  rubs whatever is under the finger and never looks at a bucket
+//   node test/bot.mjs                  all levels, calm
+//   node test/bot.mjs 13-24 loose 4    levels 13 to 24, 4 games each
+//   node test/bot.mjs endless calm 2
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import os from 'node:os';
-import { fileURLToPath } from 'node:url';
-import { CELL, GW, GH, LIMIT, SILT, WALL, WORLDS } from '../src/data.js';
+import fs from 'node:fs'; import os from 'node:os'; import { fileURLToPath } from 'node:url';
+import { GW, PH, WORLDS } from '../src/data.js';
 import { Game } from '../src/rules.js';
 import { LEVELS, endless } from '../src/levels.js';
 
-export const settle = (g, max = 420) => { let t = 0; while (t++ < max && g.state === 'play' && (g.sim.busy || g.done)) g.step(); return t; };
-const seen = new Int32Array(GW * GH), list = new Int32Array(GW * GH); let mark = 0;
+const Z = GW / 120, FULL = GW * PH;
+export const pics = w => { try { return JSON.parse(fs.readFileSync(new URL(`../assets/pics/${WORLDS[w].id}.json`, import.meta.url))); } catch { return {}; } };
 
-// Lumps of one colour: how big, how far they reach, does sand on top hide them?
-function lumps(sim) {
-  const c = sim.c, out = []; mark++;
-  for (let s = 0; s < c.length; s += 3) { const k = c[s]; if (!k || k >= WALL || seen[s] === mark) continue; let end = 0, lo = GW, hi = 0, open = 0, L = false, R = false; seen[s] = mark; list[end++] = s;
-    for (let h = 0; h < end; h++) { const i = list[h], x = i % GW; if (x < lo) lo = x; if (x > hi) hi = x; if (sim.edge[i] & 1) L = true; if (sim.edge[i] & 2) R = true; if (i < GW || !c[i - GW]) open++;
-      for (const j of [i - 1, i + 1, i - GW, i + GW]) if (j >= 0 && j < c.length && c[j] === k && seen[j] !== mark && Math.abs(j % GW - x) < 2) { seen[j] = mark; list[end++] = j; } }
-    if (end > 40) out.push({ k, n: end, lo, hi, open, L, R, at: list[end >> 1] }); }
-  return out;
+export class Bot {
+  constructor(g, how = 'calm', seed = 1) { this.g = g; this.how = how; this.x = GW / 2; this.y = PH / 2; this.k = 0; this.wait = 20; this.budget = 0; this.r = seed * 99991; }
+  rnd() { this.r = (Math.imul(this.r, 1664525) + 1013904223) | 0; return (this.r >>> 8) / 16777216; }
+  near(k) { const { pc, pt, t } = this.g.sim, S = 3 * Z; let best = 1e9, at = -1; const o = this.rnd() * S | 0; for (let y = o; y < PH; y += S) for (let x = o; x < GW; x += S) { const i = y * GW + x; if (pc[i] !== k || t - pt[i] < 16) continue; const d = (x - this.x) ** 2 + (y - this.y) ** 2; if (d < best) { best = d; at = i; } } return at; }
+  choose() {
+    const g = this.g, { sim, docks } = g, see = new Int32Array(8); for (let i = 0; i < sim.pc.length; i += 7) see[sim.pc[i]] += 7; const loose = this.how === 'loose', big = k => see[k] / FULL * 40;
+    const pick = (k, n) => { this.budget = n; if (k !== this.k) { this.k = k; this.wait = loose ? 14 : 18; } };
+    if (this.how === 'wild') { const k = sim.pc[(this.rnd() * PH | 0) * GW + (this.rnd() * GW | 0)]; if (k) pick(k, FULL * (.02 + this.rnd() * .04)); else for (let k = 1; k < 7; k++) if (see[k]) pick(k, FULL * .03); return; }
+    let best = 0, top = -1; for (let k = 1; k < 7; k++) { let room = -(sim.loose[k] - sim.glowing[k]); for (const d of docks) if (d.color === k && !d.chained && !d.away) room += d.need - d.have; if (room > 20 && see[k]) { const s = (k === this.k ? 1e6 : 0) + Math.min(room, see[k]); if (s > top) { top = s; best = k; this.room = room; } } }
+    if (best) return pick(best, this.room * (loose ? 1.35 : 1) + 10);
+    if (docks.some(d => d.away) || sim.loose.some((n, k) => n > 200 && sim.aim[k])) { this.wait = 6; this.budget = 0; return; } // something is on its way
+    if (!loose && g.fill > .7) for (const t of ['tilt', 'pinch', 'swap']) if (g.charge[t] >= 1) { if (t === 'pinch') { const { c } = sim; for (let i = (PH + 10 * Z) * GW; i < c.length; i += 7) if (c[i] && c[i] < 7 && !sim.aim[c[i]]) { g.use('pinch', i % GW, i / GW | 0); break; } } else g.use(t); this.wait = 40; this.budget = 0; return; }
+    let soon = 1e9; for (let k = 1; k < 7; k++) { if (!see[k]) continue; let s = 60 - big(k); for (const d of docks) d.queue.forEach((b, i) => { if (b.color === k && !b.hidden) s = Math.min(s, i * 10 - big(k)); }); if (loose) s = this.rnd() * 100; if (s < soon) { soon = s; best = k; } }
+    if (best) pick(best, FULL * (loose ? .042 : .026)); else this.wait = 10;
+  }
+  tick() {
+    const g = this.g; if (g.state !== 'play') return; if (this.wait-- > 0) return; if (this.budget <= 0 || !this.k) { this.choose(); this.aim = -1; if (this.budget <= 0) return; }
+    if (!(this.aim >= 0) || g.sim.t % 5 === 0 || g.sim.pc[this.aim] !== this.k) { this.aim = this.near(this.k); if (this.aim < 0) { this.budget = 0; this.wait = 5; return; } }
+    const X = this.aim % GW, Y = this.aim / GW | 0, d = Math.hypot(X - this.x, Y - this.y), m = Math.min(1, 4.5 * Z / (d || 1)), x = this.x + (X - this.x) * m, y = this.y + (Y - this.y) * m; this.budget -= g.rub(this.x, this.y, x, y, this.k); this.x = x; this.y = y;
+  }
 }
-function worth(g) {
-  if (g.state === 'lost') return -1e6; if (g.state === 'won' || g.done) return 1e6 - g.used;
-  const sim = g.sim, need = {}; let v = 0, things = false;
-  for (const q of g.goals) { const k = q.have / q.need; if (q.kind === 'sand') { v += 2600 * k; if (k < 1) need[q.color || 0] = 1; } else if (q.kind === 'thing') { v += 1500 * q.have; if (k < 1) things = true; } else v += 2600 * k; }
-  v += g.score * .25; const reach = {};
-  for (const l of lumps(sim)) { if (l.k === SILT) { v -= l.n * .02; continue; } const o = reach[l.k] ||= { l: 0, r: 0, m: 0 }, w = l.open > 3 ? 1 : .55; if (l.L) o.l = Math.max(o.l, l.hi * w); if (l.R) o.r = Math.max(o.r, (GW - l.lo) * w); o.m = Math.max(o.m, (l.hi - l.lo) * w); }
-  for (const k in reach) { const o = reach[k], p = Math.min(1, Math.max(o.l + o.r, o.m) / GW); v += p * p * (need[k] || need[0] ? 420 : 240); }
-  for (const t of sim.things) if (!t.got) v -= (GH - t.y - t.h) * (things ? 7 : 1);
-  let mass = 0; for (let i = 0; i < sim.c.length; i += 5) if (sim.c[i] && sim.c[i] < WALL) mass++; v -= mass * .25;
-  const c = sim.crest(), near = Math.max(0, LIMIT + 62 - c); return v - near * near * .5;
-}
-const spots = p => { const out = []; for (let x = 0; x <= GW - p.w * CELL; x += 6) out.push(x); return out; };
-// A quick look before trying it for real: same colour below and beside is good, low is good.
-function guess(g, p, gx) {
-  const c = g.sim.c, at = g.seat(p, gx, 0); if (!at) return null; let y = at.gy; while (y < GH - p.h * CELL && g.sim.fits(p, at.gx, y + 1)) y++;
-  let same = 0, n = 0; for (const [bx, by, k] of p.cells) for (const [dx, dy] of [[-8, 6], [20, 6], [6, 20], [2, 16], [10, 26]]) { const X = at.gx + bx * CELL + dx, Y = y + by * CELL + dy; if (X < 0 || X >= GW || Y < 0 || Y >= GH) continue; n++; if (c[Y * GW + X] === k) same++; }
-  return { gx: at.gx, gy: Math.max(at.gy, y - 14), s: same / Math.max(1, n) * 90 + y * .55 + Math.random() * 25 };
-}
-export function think(g) {
-  const now = worth(g), tries = []; let best = null;
-  const attempt = (act, toll) => { const t = g.clone(); act(t); settle(t, 220); const v = worth(t) - toll; if (!best || v > best.v) best = { v, act, tool: toll > 0 }; };
-  g.tray.forEach((p, i) => p && spots(p).forEach(x => { const q = guess(g, p, x); if (q) tries.push({ i, ...q }); }));
-  tries.sort((a, b) => b.s - a.s); const pick = tries.slice(0, 5); g.tray.forEach((p, i) => { const q = tries.find(t => t.i === i); if (q && !pick.includes(q)) pick.push(q); });
-  for (const q of pick) attempt(t => t.place(q.i, q.gx, q.gy), 0);
-  const gain = best ? best.v - now : -1e9;
-  if (g.charge.pinch >= 1 && gain < 1200) for (const l of lumps(g.sim).sort((a, b) => b.n - a.n).slice(0, 6)) attempt(t => t.use('pinch', l.at % GW, l.at / GW | 0), 350);
-  if (g.charge.tilt >= 1 && gain < 600) for (const d of [-1, 1]) attempt(t => t.use('tilt', 0, d), 260);
-  if (g.charge.swap >= 1 && gain < 60 && !best?.tool) return t => t.use('swap');
-  return best?.act;
-}
-function lazy(g) { const i = g.tray.findIndex(Boolean), p = g.tray[i]; return t => t.place(i, (GW - p.w * CELL) / 2, 0); }
-
-function play(level, seed, how, cap = 130) {
-  const g = new Game(level, seed); g.sim.quick = true; const t0 = performance.now(); let ticks = 0, moves = 0;
-  while (g.state === 'play' && g.used < cap && moves++ < cap * 2) { ticks += settle(g, 900); if (g.state !== 'play') break; const act = how === 'lazy' ? lazy(g) : think(g); if (!act) break; act(g); ticks++; g.step(); }
-  ticks += settle(g, 900); return { won: g.state === 'won', used: g.used, score: g.score, best: g.best, clears: g.clears, state: g.state, ticks, ms: performance.now() - t0, goals: g.goals.map(q => `${q.have}/${q.need}`).join(' ') };
+export function play(level, seed, how, cap = 60 * 600, set = pics(level.world)) {
+  const g = new Game(level, seed, set), bot = new Bot(g, how, seed); let t = 0, ms = 0; while (g.state === 'play' && t++ < cap) { bot.tick(); const a = performance.now(); g.step(); ms += performance.now() - a; g.sim.events.length = 0; }
+  return { state: g.state === 'play' ? 'stuck' : g.state, secs: t / 60, peak: g.peak, stars: g.stars, plan: g.plan, left: g.left, tools: Object.values(g.used).reduce((a, b) => a + b), full: g.full, score: Math.round(g.score), ms: ms / t, lost: g.sim.lost, colors: g.docks.map(d => `${d.color}:${d.have}/${d.need}`).join(' ') };
 }
 
-if (!isMainThread && workerData === 'bot') parentPort.on('message', ({ i, seed, how }) => parentPort.postMessage({ i, r: play(i < 0 ? endless(-1 - i, seed) : LEVELS[i], seed, how, i < 0 ? 400 : 130) }));
+if (!isMainThread && workerData === 'bot') parentPort.on('message', ({ i, seed, how }) => parentPort.postMessage({ i, r: play(i < 0 ? endless(-1 - i, seed) : LEVELS[i], seed, how, i < 0 ? 60 * 900 : undefined) }));
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [range = '1-60', games = '4', how = 'bot'] = process.argv.slice(2), jobs = [], res = {}; let [a, b = a] = range.split('-').map(Number);
+  const [range = '1-60', how = 'calm', games = '1'] = process.argv.slice(2), jobs = [], res = {}; const [a, b = a] = range.split('-').map(Number);
   if (range === 'endless') for (let w = 0; w < 5; w++) for (let s = 0; s < +games; s++) jobs.push({ i: -1 - w, seed: 77 + s * 13, how });
   else for (let i = a - 1; i < Math.min(b, LEVELS.length); i++) for (let s = 0; s < +games; s++) jobs.push({ i, seed: s ? s * 101 + i : 1000 + i, how }); // the first seed is the one the game itself uses
-  const mid = (l, k = .5) => l.sort((x, y) => x - y)[Math.min(l.length - 1, l.length * k | 0)], total = jobs.length; let done = 0;
-  const order = [...new Set(jobs.map(j => j.i))]; let at = 0, bad = 0;
+  const order = [...new Set(jobs.map(j => j.i))], total = jobs.length, avg = l => l.reduce((x, y) => x + y, 0) / l.length; let at = 0, done = 0, bad = 0;
   const report = () => { // one line per level, as soon as its games are in
     for (; at < order.length && res[order[at]]?.length === +games; at++) {
-      const i = order[at], r = res[i], L = i < 0 ? { title: 'Overtime', world: -1 - i } : LEVELS[i], w = r.filter(x => x.won), u = (w.length ? w : r).map(x => x.used), range = `${Math.min(...u)}/${mid(u)}/${Math.max(...u)}`, score = `score ${mid(r.map(x => x.score))}  combo ${Math.max(...r.map(x => x.best))}  clears ${mid(r.map(x => x.clears))}`, place = WORLDS[L.world].id.padEnd(8);
-      if (i < 0) { console.log(`${place} ${L.title}  pieces ${range}  ${score}`); continue; }
-      if (!w.length) bad++; const stars = w.map(x => x.used <= L.par[0] ? 3 : x.used <= L.par[1] ? 2 : 1).join('');
-      console.log(`${String(i + 1).padStart(2)} ${place} ${L.title.padEnd(25)} won ${String(Math.round(w.length / r.length * 100)).padStart(3)}%  pieces ${range.padEnd(9)} par ${String(L.par).padEnd(6)} stars ${stars.padEnd(+games)}  ${score}${w.length < r.length ? '  lost at ' + r.filter(x => !x.won).map(x => x.used + ' (' + x.goals + ')').join(', ') : ''}`);
+      const i = order[at], r = res[i], L = i < 0 ? { title: 'Overtime', world: -1 - i } : LEVELS[i], won = r.filter(x => x.state === 'won'), not = r.filter(x => x.state !== 'won'); if (!won.length) bad++;
+      console.log(`${String(i < 0 ? '' : i + 1).padStart(2)} ${WORLDS[L.world].id.padEnd(8)} ${L.title.padEnd(25)} ${i < 0 ? '' : `won ${String(Math.round(won.length / r.length * 100)).padStart(3)}%  `}${avg(r.map(x => x.secs)).toFixed(0).padStart(3)} s  plan ${avg(r.map(x => x.plan)).toFixed(2)}  fullest ${String(Math.round(avg(r.map(x => x.peak)) * 100)).padStart(3)}%  stars ${r.map(x => x.stars).join('')}  buckets ${String(Math.round(avg(r.map(x => x.full)))).padStart(2)}  tools ${avg(r.map(x => x.tools)).toFixed(1)}  score ${Math.round(avg(r.map(x => x.score)))}  ${avg(r.map(x => x.ms)).toFixed(2)} ms${i >= 0 && not.length ? '   ' + not.map(x => `${x.state}, ${x.left} left (${x.colors})`).join('; ') : ''}${r.some(x => x.lost) ? '  paid by hand: ' + r.map(x => x.lost) : ''}`);
     }
-    if (done === total && range !== 'endless') console.log(bad ? `${bad} levels never won` : 'every level was won at least once');
+    if (done === total && range !== 'endless') console.log(bad ? `${bad} levels never won` : 'every level was won');
   };
   for (let n = 0; n < Math.min(os.cpus().length, jobs.length || 1); n++) { const w = new Worker(new URL(import.meta.url), { workerData: 'bot' }); const next = () => { const j = jobs.shift(); j ? w.postMessage(j) : w.terminate(); }; w.on('message', ({ i, r }) => { (res[i] ||= []).push(r); done++; report(); next(); }); w.on('error', e => { console.error(e); process.exit(1); }); next(); }
 }
