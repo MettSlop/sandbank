@@ -98,7 +98,7 @@
  "assets/worlds/deepsea.webp": "19a4433f8b",
  "assets/worlds/desert.webp": "b6d7dbdc23",
  "assets/worlds/harbour.webp": "6b66853c2f",
- "assets/worlds/moon.webp": "4a8cf721d5"
+ "assets/worlds/moon.webp": "9b07022509"
 }; /*</files>*/
 const NAME = 'sandbank-', key = f => `${f}?${FILES[f]}`, url = f => new URL(f, registration.scope).href, nap = ms => new Promise(r => setTimeout(r, ms));
 let id = 5381; for (const ch of JSON.stringify(FILES)) id = (id * 33 ^ ch.charCodeAt(0)) >>> 0;

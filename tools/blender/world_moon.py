@@ -438,7 +438,7 @@ def planet():
     o = lathe([(max(1e-4, math.sin(t)), -math.cos(t)) for t in np.linspace(0, math.pi, 181)], m=m, seg=360); o.rotation_euler = (.35, .41, 1.2); return shoot('/tmp/sandbank-test/moon-planet.tmp.png')
 
 def moon():
-    s = scene(SIZE, SIZE, int(os.environ.get('SAMPLES', 96)), True); s.cycles.adaptive_threshold = .02; s.cycles.max_bounces = 7
+    s = scene(SIZE, SIZE, int(os.environ.get('SAMPLES', 96)), True); s.cycles.adaptive_threshold = .02; s.cycles.max_bounces = 7; s.render.use_persistent_data = False
     cam = camera((0, 0, EYE), (0, 10, EYE), LENS, fstop=1.6, focus=10.6); cam.data.shift_y = HORIZON - .5
     sky('#0B1030', '#1A1838', '#3A3440', .36)
     light('SUN', (0, 0, 0), -SUN, 6.3, '#FFE6C4', .012)
