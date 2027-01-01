@@ -236,9 +236,9 @@ export class Sim {
         else { let y = high, i = high * GW + x; while (y < PH && (c[i] === 0 || c[i] > SILT || u[i] & AIR)) { y++; i += GW; } T[x] = y < PH ? y : -1; }                       // ledges: the highest sand that lies still
       }
       for (let turn = 0, e = this.rnd() & 1 ? 1 : -1; turn < 2; turn++, e = -e) for (let n = b - a, x = e > 0 ? a : b; n > 0; n--, x += e) for (let z = x, o = x + e, q = 0; q < 2; q++, z = x + e, o = x) { // z gives, o gets
-        const t = T[z]; let t1 = T[o]; if (pass) { if (t < 0) continue; t1 = t; while (t1 < GH && (c[t1 * GW + o] === 0 || (c[t1 * GW + o] <= SILT && u[t1 * GW + o] & AIR))) t1++; let f = t; while (f < t1 && c[f * GW + z] && c[f * GW + z] <= SILT) f++; t1 = f; } if (t1 - t < 3) continue;
-        const k = Math.min(cap, (t1 - t - 1 - (this.rnd() & 1)) >> 1), d = o - z; let got = 0;
-        let y = t1 - 1, i = y * GW + z; for (; y >= t && c[i] !== 0 && c[i] <= SILT; y--, i -= GW) if (got < k && c[i + d] === 0) { this.move(i, i + d); u[i + d] = d > 0 ? 2 : 1; got++; } else if (got) this.move(i, i + got * GW); else if (!pass) break;
+        const t = T[z]; let t1 = T[o], drop = false; if (pass) { if (t < 0) continue; t1 = t; while (t1 < GH && (c[t1 * GW + o] === 0 || (c[t1 * GW + o] <= SILT && u[t1 * GW + o] & AIR))) t1++; let f = t; while (f < t1 && c[f * GW + z] && c[f * GW + z] <= SILT) f++; drop = f < t1 - 2; t1 = f; } if (t1 - t < (pass ? 2 : 3)) continue; // on a ledge sand runs more easily, and over its edge everything may go, with the speed it came down with
+        const k = drop ? cap * 2 : pass ? Math.min(cap * 2, (t1 - t + (this.rnd() & 1)) >> 1) : Math.min(cap, (t1 - t - 1 - (this.rnd() & 1)) >> 1), d = o - z; let got = 0;
+        let y = t1 - 1, i = y * GW + z; for (; y >= t && c[i] !== 0 && c[i] <= SILT; y--, i -= GW) if (got < k && c[i + d] === 0) { this.move(i, i + d); u[i + d] = (drop ? 50 + (this.rnd() & 31) : 0) << 3 | (d > 0 ? 2 : 1); got++; } else if (got) this.move(i, i + got * GW); else if (!pass) break;
         if (!got) continue; moved += got;
         const l = Math.min(z, o) - FAR, h = Math.max(z, o) + FAR; for (let r = Math.max(0, y); r < t1; r++) { if (l < lo[r]) lo[r] = l; if (h > hi[r]) hi[r] = h; } T[z] = y + 1 + got; if (!pass) T[o] = t1 - got; else if (T[z] >= PH) T[z] = -1;
       }
