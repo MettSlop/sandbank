@@ -1,4 +1,5 @@
 // The bank's furniture: every screen, the HUD and where things stand. main.js tells it what to show.
+import { installButton } from './install.js';
 import { WORLDS, TOOLS } from './data.js';
 import { save } from './save.js';
 import { ART, develop, ink, sandUrl } from './pix.js';
@@ -106,7 +107,7 @@ export class UI {
     const i = save.next, fresh = !save.count, { w, n } = where(Math.min(i, TOTAL - 1)); this.world(fresh ? 0 : where(save.last).w);
     el.innerHTML = `<h1 class="logo" aria-label="Sandbank">${pic('ui/logo')}<span>Sand<br>bank</span></h1>${pic('crab/big', 'big')}
       <div class="desk"><div class="top"><button class="book" data-do="map" aria-label="Savings book: all levels">${pic('ui/book')}<span>Savings<br>book</span></button><button class="bell" data-do="howto" aria-label="How it works">${pic('ui/bell')}<span class="tent paper">How it works</span></button></div>
-      <div class="front">${fresh ? btn('Open an account', 'open', 'main') : i >= TOTAL ? btn('Open the book', 'map', 'main', 'All sixty paid in') : btn('Continue', 'open', 'main', `${WORLDS[w].name}, no. ${n}`)}<p>${pick(['Deposits in sand. Withdrawals at high tide.', 'Established this morning.', 'Your sand is safe until the tide says otherwise.'], new Date().getDate())}</p></div></div>`;
+      <div class="front">${fresh ? btn('Open an account', 'open', 'main') : i >= TOTAL ? btn('Open the book', 'map', 'main', 'All sixty paid in') : btn('Continue', 'open', 'main', `${WORLDS[w].name}, no. ${n}`)}${installButton()}<p>${pick(['Deposits in sand. Withdrawals at high tide.', 'Established this morning.', 'Your sand is safe until the tide says otherwise.'], new Date().getDate())}</p></div></div>`;
   }
 
   draw_map(el) {
