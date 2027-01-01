@@ -23,6 +23,20 @@
    "fps": 15,
    "loop": true,
    "from": 8
+  },
+  "pinch": {
+   "file": "pinch.webp",
+   "frames": 24,
+   "cols": 6,
+   "fps": 20,
+   "loop": false
+  },
+  "wave": {
+   "file": "wave.webp",
+   "frames": 30,
+   "cols": 6,
+   "fps": 17,
+   "loop": false
   }
  },
  "claw": {

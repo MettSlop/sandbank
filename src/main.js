@@ -20,7 +20,7 @@ const ui = new UI({
 const canvas = $('#sand'), view = new SandView(canvas), crab = new Crab($('#crab')), fx = new Fx();
 ui.sand?.((...a) => view.sandImage(...a));
 const art = Object.fromEntries(Object.keys(THINGS).map(k => { const im = new Image(); im.src = `assets/vault/${k}.webp`; return [k, im]; }));
-const claw = { open: new Image(), shut: new Image() }; claw.open.src = 'assets/crab/claw-open.webp'; claw.shut.src = 'assets/crab/claw-shut.webp';
+const claw = { open: new Image(), shut: new Image(), arm: new Image() }; claw.arm.src = 'assets/crab/claw-arm.webp'; claw.open.src = 'assets/crab/claw-open.webp'; claw.shut.src = 'assets/crab/claw-shut.webp';
 
 function fit() { ui.layout(); const w = canvas.clientWidth, h = canvas.clientHeight; if (w) view.resize(w, h, Math.min(devicePixelRatio || 1, 3)); }
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200));
@@ -70,11 +70,14 @@ function arm(id) {
 }
 function disarm() { arming = null; delete document.body.dataset.tool; document.querySelectorAll('#tools .armed').forEach(b => b.classList.remove('armed')); }
 function aim(p, e) { const x = Math.floor(p.x), y = Math.floor(p.y); if (!pick(x, y)) return; disarm(); $('#toast').classList.remove('on'); snatch(e.clientX, e.clientY, () => { if (game?.use('pinch', x, y)) shake = .9; }); }
-// Pinch's claw comes down, takes the patch and leaves.
+// Pinch's claw comes down, takes the patch and leaves. However low it reaches, his arm goes all the way up.
 function snatch(x, y, take) {
-  crab.play('pinch'); const im = new Image(), w = canvas.clientWidth * .34; const own = claw.open.naturalWidth && claw.shut.naturalWidth; im.src = own ? claw.open.src : 'assets/ui/tool-pinch.webp'; im.style.cssText = `position:fixed;left:${x - w * .516}px;top:0;width:${w}px;z-index:35;pointer-events:none;transform:translateY(-110%)`; document.body.append(im);
-  const h = im.getBoundingClientRect().height || w * 2, k = [{ transform: 'translateY(-110%)' }, { transform: `translateY(${y - h * (own ? .907 : .6)}px)` }];
-  im.animate(k, { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'forwards' }).onfinish = () => { if (own) im.src = claw.shut.src; take(); im.animate([k[1], k[1], k[0]], { duration: 460, easing: 'ease-in', fill: 'forwards' }).onfinish = () => im.remove(); };
+  crab.play('pinch', .2); const own = claw.open.naturalWidth && claw.shut.naturalWidth, w = canvas.clientWidth * .34, h = w * (own ? 1200 / 440 : 1), el = document.createElement('div'), im = new Image();
+  im.src = own ? claw.open.src : 'assets/ui/tool-pinch.webp'; im.style.cssText = `display:block;width:${w}px;height:${h}px`; el.append(im);
+  el.style.cssText = `position:fixed;left:${x - w * .516}px;top:0;z-index:35;pointer-events:none;transform:translateY(-110%)`;
+  if (own) { const arm = document.createElement('i'); arm.style.cssText = `position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:${innerHeight}px;background:url(${claw.arm.src}) bottom/100% auto repeat-y`; el.append(arm); }
+  document.body.append(el); const up = { transform: `translateY(${-h * 1.1}px)` }, down = { transform: `translateY(${y - h * (own ? .907 : .6)}px)` };
+  el.animate([up, down], { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'forwards' }).onfinish = () => { if (own) im.src = claw.shut.src; take(); el.animate([down, down, up], { duration: 460, easing: 'ease-in', fill: 'forwards' }).onfinish = () => el.remove(); };
 }
 
 // ---- what happens in the vault ----
