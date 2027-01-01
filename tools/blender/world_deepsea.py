@@ -437,7 +437,7 @@ def build():
         for pr, m in zip(jelly(k + 2), J[c]): o = mk(pr, m, 'jelly'); o.location = p; o.scale = (sc,) * 3; o.rotation_euler = (ty, tx, k * 1.3); o.visible_shadow = False
         light('POINT', tuple(p - [0, .2, .4 * sc]), energy=130 * sc, color='#ff8fd8' if c == 0 else '#7fd0ff', size=.7)
     fm = coral('fishy', '#ffc832', '#ff4424', .0, bump=0, hue=.0); fl = coral('lantern', '#16324f', '#3f7fae', 3.2, '#6ffff0', bump=0); f1, f2 = far(mk(fish(), fm, 'fish')), far(mk(fish(.19), fl, 'fish2'))
-    V, F = ball(12, 16); E = {q: far(mk([(V * r * [1, .45, 1] + [.135 - (1 - t) * .004, k * w, .035], F, V[:, 2] * 0 + t, V[:, 2] * 0) for k in (-1, 1) for r, w, t in ((.036, wd, 1), (.023, wd + .012, 0))], coral('eyes' + q.name, '#04060a', '#f2fbff', 0, bump=0, rough=.15, hue=0), 'eyes')) for q, wd in ((f1, .068), (f2, .050))}
+    V, F = ball(12, 16); E = {q: far(mk([(V * r * [1, .45, 1] + [.135 - (1 - t) * .004, k * w, .035], F, V[:, 2] * 0 + t, V[:, 2] * 0) for k in (-1, 1) for r, w, t in ((.058, wd, 1), (.038, wd + .014, 0))], coral('eyes' + q.name, '#04060a', '#f2fbff', 0, bump=0, rough=.15, hue=0), 'eyes')) for q, wd in ((f1, .092), (f2, .066))}
     def swim(src, p, sc, yaw, pitch=0):
         for q in (src, E[src]): o = bpy.data.objects.new('f', q.data); bpy.context.collection.objects.link(o); o.location = p; o.scale = (sc,) * 3; o.rotation_euler = (0, pitch, yaw)
     for k in range(34): t = k / 34; a = t * 5 + R.normal(0, .12); swim(f2, at(.355 + .10 * math.cos(a) + R.normal(0, .012), .30 + .035 * math.sin(a) + R.normal(0, .010), 36 + 5 * math.sin(a)), R.uniform(.55, .8), R.normal(.25, .2) + (math.pi if math.sin(a) > 0 else 0), R.normal(0, .1))

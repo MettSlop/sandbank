@@ -95,7 +95,7 @@
  "assets/vault/pearl.webp": "f6e0d9a432",
  "assets/vault/shell.webp": "6ef875aa71",
  "assets/worlds/beach.webp": "e54a946dfd",
- "assets/worlds/deepsea.webp": "fcf2e4652b",
+ "assets/worlds/deepsea.webp": "19a4433f8b",
  "assets/worlds/desert.webp": "b6d7dbdc23",
  "assets/worlds/harbour.webp": "6b66853c2f",
  "assets/worlds/moon.webp": "4a8cf721d5"
