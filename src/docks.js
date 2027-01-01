@@ -6,12 +6,19 @@ import { ART, load, grains } from './pix.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const GREY = ['#5f586f', '#9a93a8', '#c9c3d3'];
 
+// Where a bucket is cream enamel, and not brass or glass: that's what gets painted, so the colour can be seen from afar.
+function enamel(im) {
+  const c = document.createElement('canvas'), w = c.width = im.naturalWidth, h = c.height = im.naturalHeight, g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); const d = g.getImageData(0, 0, w, h), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const hi = Math.max(p[i], p[i + 1], p[i + 2]), lo = Math.min(p[i], p[i + 1], p[i + 2]); p[i + 3] *= soft(.52, .34, 1 - lo / (hi || 1)) * soft(70, 120, hi) * (p[i + 3] > 200); p[i] = p[i + 1] = p[i + 2] = 255; }
+  g.putImageData(d, 0, 0); return c;
+}
+
 export class Docks {
   constructor(root, sand) {
     this.root = root; this.sand = sand; this.rows = []; this.w = this.h = 0; this.bodies = {}; this.game = null; this.heaps = {};
     this.geo = { w: 400, h: 440, window: [112, 176, 176, 176], mouth: [44, 84, 312] };
-    this.ready = Promise.all([fetch(ART + 'ui/bucket.json').then(r => r.ok ? r.json() : null).catch(() => null), ...['bucket', 'bucket-back', 'bucket-tint', 'bucket-lid'].map(n => load(`${ART}ui/${n}.webp`))]).then(([j, body, back, tint, lid]) => {
-      if (j) this.geo = j; Object.assign(this, { body, back, tint, lid }); this.bodies = {}; if (this.game) this.set(this.game); dispatchEvent(new Event('docks'));
+    this.ready = Promise.all([fetch(ART + 'ui/bucket.json').then(r => r.ok ? r.json() : null).catch(() => null), ...['bucket', 'bucket-back', 'bucket-lid'].map(n => load(`${ART}ui/${n}.webp`))]).then(([j, body, back, lid]) => {
+      if (j) this.geo = j; Object.assign(this, { body, back, lid, paint: [body, back].map(im => im && enamel(im)) }); this.bodies = {}; if (this.game) this.set(this.game); dispatchEvent(new Event('docks'));
     });
   }
   // ---- one bucket ----
@@ -22,27 +29,27 @@ export class Docks {
   place(b, p) { b.p = p; b.el.dataset.p = Math.min(p, 3); }
   look(b, spec, p) { // colour hidden, chained?
     const hide = p > 0 && !!spec.hidden, mark = hide + '|' + spec.color; if (b.mark !== mark) { const was = b.mark; b.mark = mark; b.color = spec.color; b.hide = hide; b.drawn = -1; if (was && !hide) this.again(b.el, 'reveal'); this.draw(b); }
-    const ch = spec.chained || 0; if (b.chained !== ch) { const was = b.chained; b.chained = ch; if (ch) { let c = b.el.querySelector('.chained'); if (!c) { b.el.insertAdjacentHTML('beforeend', `<div class="chained"><i></i><i></i><img src="${ART}ui/lock.webp" alt=""><b></b></div>`); c = b.el.lastElementChild; } c.lastChild.textContent = typeof ch === 'number' && ch > 1 ? ch : ''; b.el.classList.add('locked'); } else if (was) { b.el.classList.remove('locked'); const c = b.el.querySelector('.chained'); c.classList.add('off'); setTimeout(() => c.remove(), 600); this.again(b.el, 'bump'); } }
+    const ch = spec.chained || 0; if (b.chained !== ch) { const was = b.chained; b.chained = ch; if (ch) { let c = b.el.querySelector('.chained'); if (!c) { b.el.insertAdjacentHTML('beforeend', `<div class="chained"><img src="${ART}ui/bucket-chain.webp" alt=""><b></b></div>`); c = b.el.lastElementChild; } c.lastChild.textContent = typeof ch === 'number' && ch > 1 ? ch : ''; b.el.classList.add('locked'); } else if (was) { b.el.classList.remove('locked'); const c = b.el.querySelector('.chained'); c.classList.add('off'); setTimeout(() => c.remove(), 600); this.again(b.el, 'bump'); } }
   }
   again(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-  paintBody(c) { // the bucket in its sand's colour
-    const key = c[1]; if (this.bodies[key]) return this.bodies[key]; const { W, H } = this, a = document.createElement('canvas'), t = document.createElement('canvas'); a.width = t.width = W; a.height = t.height = H; const g = a.getContext('2d'), q = t.getContext('2d'); g.imageSmoothingQuality = q.imageSmoothingQuality = 'high';
-    if (this.tint) { q.drawImage(this.tint, 0, 0, W, H); q.globalCompositeOperation = 'source-in'; q.fillStyle = c[1]; q.fillRect(0, 0, W, H); } if (this.body) g.drawImage(this.body, 0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.drawImage(t, 0, 0); return this.bodies[key] = a;
+  tinted(which, c) { // the bucket (0) or its back (1) in its sand's colour
+    const key = which + c[1]; if (this.bodies[key]) return this.bodies[key]; const { W, H } = this, [a, t] = [0, 0].map(() => Object.assign(document.createElement('canvas'), { width: W, height: H })), g = a.getContext('2d'), q = t.getContext('2d'); g.imageSmoothingQuality = q.imageSmoothingQuality = 'high';
+    q.drawImage(this.paint[which], 0, 0, W, H); q.globalCompositeOperation = 'source-in'; q.fillStyle = c[1]; q.fillRect(0, 0, W, H); g.drawImage([this.body, this.back][which], 0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.drawImage(t, 0, 0); return this.bodies[key] = a;
   }
   heap(color, c) { // that sand, from the renderer if it's there
     const { W, H } = this, k = Math.min(devicePixelRatio || 1, 3); return this.heaps[color] ??= this.sand?.(color, W / k, H / k) || grains(c, W, H);
   }
   draw(b) {
-    if (!this.W || !this.body) return; const { W, H, geo } = this, k = W / geo.w, c = b.hide ? GREY : this.pal?.[b.color - 1] || GREY, g = b.cv.getContext('2d'), f = b.shown; if (b.cv.width !== W) { b.cv.width = W; b.cv.height = H; } else g.clearRect(0, 0, W, H); b.drawn = f;
-    if (this.back) g.drawImage(this.back, 0, 0, W, H);
+    if (!this.W || !this.body || !this.back) return; const { W, H, geo } = this, k = W / geo.w, c = b.hide ? GREY : this.pal?.[b.color - 1] || GREY, g = b.cv.getContext('2d'), f = b.shown; if (b.cv.width !== W) { b.cv.width = W; b.cv.height = H; } else g.clearRect(0, 0, W, H); b.drawn = f;
+    g.drawImage(this.tinted(1, c), 0, 0);
     if (f > .002) { // sand behind the window, and a heap in the mouth once it is nearly full
       const [wx, wy, ww, wh] = geo.window.map(v => v * k), [mx, my, mw] = geo.mouth.map(v => v * k), up = soft(.72, 1, f), base = wy + wh, level = base - wh * Math.min(1, f * 1.1), im = this.heap(b.color, c);
-      const pile = (x0, x1, y, h, bottom) => { g.beginPath(); g.moveTo(x0, bottom); for (let i = 0; i <= 16; i++) { const t = i / 16; g.lineTo(x0 + (x1 - x0) * t, y - h * (Math.exp(-((t - .5) ** 2) * 9) - .1) + Math.sin(i * 2.3 + b.need) * k * 2); } g.lineTo(x1, bottom); g.closePath(); };
+      const pile = (x0, x1, y, h, bottom) => { g.beginPath(); g.moveTo(x0, bottom - 16 * k); for (let i = 0; i <= 16; i++) { const t = i / 16; g.lineTo(x0 + (x1 - x0) * t, y - h * (Math.exp(-((t - .5) ** 2) * 9) - .1) + Math.sin(i * 2.3 + b.need) * k * 2); } g.lineTo(x1, bottom - 16 * k); g.quadraticCurveTo((x0 + x1) / 2, bottom + 12 * k, x0, bottom - 16 * k); g.closePath(); };
       const lit = y => { const s = g.createLinearGradient(0, y, 0, y + 26 * k); s.addColorStop(0, '#fff6'); s.addColorStop(1, '#fff0'); g.fillStyle = s; g.fill(); };
       g.save(); pile(wx - 3 * k, wx + ww + 3 * k, level, wh * .16 * (1 - f * .6), base + 4 * k); g.clip(); g.drawImage(im, 0, 0, W, H); g.restore(); pile(wx, wx + ww, level, wh * .16 * (1 - f * .6), base); lit(level - wh * .14);
       if (up > 0) { const y = my + (1 - up) * 46 * k; g.save(); pile(mx + 6 * k, mx + mw - 6 * k, y + 8 * k, 40 * k * up, my + 70 * k); g.clip(); g.drawImage(im, 0, 0, W, H); g.restore(); pile(mx + 6 * k, mx + mw - 6 * k, y + 8 * k, 40 * k * up, my + 70 * k); lit(y - 30 * k * up); }
     }
-    g.drawImage(this.paintBody(c), 0, 0);
+    g.drawImage(this.tinted(0, c), 0, 0);
     if (b.hide) { const [wx, wy, ww, wh] = geo.window.map(v => v * k); g.fillStyle = '#fff3dc'; g.font = `${wh * .86}px Display`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', wx + ww / 2, wy + wh * .54); }
   }
 

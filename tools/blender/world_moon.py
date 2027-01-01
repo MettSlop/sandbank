@@ -58,12 +58,12 @@ def feet():
         a = LANDER_YAW + math.pi / 4 + k * math.pi / 2; yield LANDER + np.array([math.cos(a), math.sin(a)]) * 1.5 * LANDER_S
 
 CRATERS = [(*at(.785, .622), 1.9, .62), (*at(.325, .600), 2.3, .75), (*at(.60, .535), 6.5, .9), (*at(.03, .60), 2.0, .5), (*at(.10, .885), .62, .22), (*at(.93, .885), .74, .25),
-           (*at(.965, .575), 3.2, .95), (*at(.20, .525), 6, 1.2), (*at(.44, .625), .8, .16), (*at(.235, .955), .26, .07), (*at(.71, .955), .2, .05), (*at(.62, .61), .5, .1), (*at(.80, .505), 12, 2.0), (23, 74, 2.6, .8), (28, 80, 1.5, .5), (34, 86, 3.2, .9), (-14, 70, 1.7, .6), (-22, 72, 3.0, 1.0), (9, 88, 4, .8)]
+           (*at(.965, .575), 3.2, .95), (*at(.20, .525), 6, 1.2), (*at(.44, .625), .8, .16), (*at(.235, .955), .26, .07), (*at(.71, .955), .2, .05), (*at(.62, .61), .5, .1), (21, 66, 3.4, .8), (31, 74, 2.0, .5), (-14, 70, 1.7, .6), (-22, 72, 3.0, 1.0), (9, 88, 4, .8)]
 for _ in range(150):
     d = 5.5 * math.exp(rng.random() * 2.9); x = (rng.random() - .5) * 1.1 * d / F; r = min(.05 * (1 - rng.random()) ** -.75, .8) * (1 + d / 30)
     if all(np.hypot(x - p[0], d - p[1]) > q + r * 1.3 for p, q in ((PAD, 2.5), (LANDER, 2.2), (CHAIR, 1.3), (PARASOL, .5), (CASTLE, .9))): CRATERS.append((x, d, r, r * .2))
 
-HILLS = [(-19, 78, 12, 8.2), (-35, 95, 13, 10.5), (-7, 120, 15, 5.2), (11, 130, 20, 6.2), (26, 84, 13, 9.6), (41, 100, 15, 12.5), (17, 62, 8, 3.6), (-52, 120, 16, 12)]
+HILLS = [(-19, 78, 12, 8.2), (-35, 95, 13, 10.5), (-7, 120, 15, 5.2), (11, 130, 20, 6.2), (27, 84, 16, 9.0), (43, 100, 18, 12.5), (14, 74, 11, 3.2), (-52, 120, 16, 12)]
 
 def ground(x, y, fine=True):
     x, y = np.asarray(x, np.float32), np.asarray(y, np.float32)
@@ -87,7 +87,7 @@ def ground(x, y, fine=True):
     hz = 0
     for cx, cy, r, h in HILLS:
         hz = hz + (h * np.exp(-1.1 * (np.hypot(x - cx, (y - cy) * .8) / r) ** 2)) ** 3
-    if np.max(y) > 35: z = z + np.cbrt(hz) * (1 + .09 * fbm(x / 9, y / 9, 3, 60, .4)) + smooth(30, 60, y) * .30 * fbm(x / 7, y / 7, 3, 70)
+    if np.max(y) > 35: z = z + np.cbrt(hz) * (1 + .07 * fbm(x / 13, y / 13, 3, 60, .35)) + smooth(30, 60, y) * .22 * fbm(x / 9, y / 9, 2, 70)
     # dust piled up against the pad and the feet
     r = np.hypot(x - PAD[0], y - PAD[1]); a = np.arctan2(y - PAD[1], x - PAD[0])
     drift = .5 + .5 * np.sin(a * 2 + 2.2) + .6 * fbm(x / .7, y / .7, 3, 80)
@@ -367,17 +367,19 @@ def castle(dust):
     def tower(x, y, z, r, h, teeth=7):
         lathe([(r * 1.12, -.05), (r * 1.06, .1 * h), (r * .96, .8 * h), (r * .93, h * .93), (r, h * .94), (r, h), (.001, h)], (x, y, z), dust, 48)
         for k in range(teeth): a = k / teeth * math.tau; box((r * .30, r * .42, r * .36), (x + r * .83 * math.cos(a), y + r * .83 * math.sin(a), z + h + r * .13), .012, dust, (0, 0, a))
+    old = set(bpy.data.meshes)
     with group(spot(CASTLE, .02), (0, 0, .3), 1.0):
         lathe([(.001, .07), (.52, .06), (.66, .02), (.80, -.04)], m=dust, seg=64)
         tower(0, .08, .05, .20, .56); tower(-.33, -.12, .04, .145, .34, 6); tower(.31, -.16, .04, .145, .36, 6); tower(.02, .08, .64, .115, .24, 6)
         box((.46, .09, .22), (0, -.16, .13), .015, dust)
         for k in range(5): box((.05, .09, .05), (-.16 + k * .08, -.16, .26), .008, dust)
         rod([(.02, .08, .86), (.02, .08, 1.26)], .008, brass()); mesh([(.02, .08, 1.25), (.02, .08, 1.08), (.14, .06, 1.15), (.26, .10, 1.165)], [(0, 1, 2), (0, 2, 3)], mat('flag', '#F2644B', .7))
+    for me in set(bpy.data.meshes) - old: me.attributes.new('tone', 'FLOAT', 'POINT').data.foreach_set('value', np.full(len(me.vertices), .50, np.float32))
     teal, br = mat('bucket', '#1A8795', .3, coat=.8, vary=.05), brass()
     with group(spot(CASTLE + [.05, -1.05], .11), (math.radians(68), math.radians(12), .9), 1.05):
         lathe([(.001, 0), (.13, 0), (.14, .01), (.185, .30), (.20, .305), (.20, .32), (.178, .32), (.13, .02), (.001, .015)], m=teal, seg=64); lathe([(.165, .19), (.172, .2), (.172, .215), (.168, .225)], m=enamel())
         rod([(.19 * math.cos(t), .05 + .0 * t, .30 + .19 * math.sin(t)) for t in np.linspace(0, math.pi, 20)], .008, br)
-    with group(spot(CASTLE + [-.62, -.45], -.1), (math.radians(-14), math.radians(-10), .5), 1.0):
+    with group(spot(CASTLE + [.74, -.30], -.1), (math.radians(-10), math.radians(12), -.4), 1.0):
         rod([(0, 0, .18), (0, 0, .52)], .02, wood()); ball((0, 0, .54), .034, mat('knob', '#F2644B', .4, coat=.6)); box((.15, .02, .22), (0, 0, .1), .009, mat('spade', '#F2644B', .35, coat=.6))
 
 def rocks(m):
@@ -469,7 +471,8 @@ def develop(img, ball_):
     a = b[..., 3:]; c[j:j + k, i:i + k] = c[j:j + k, i:i + k] * (1 - a) + b[..., :3] * a
     if CROP: x0, y0 = int(round(CROP[0] * n)), int(round(CROP[1] * n)); sl = np.s_[y0:y0 + img.shape[0], x0:x0 + img.shape[1]]; c, x, y = c[sl], x[sl], y[sl]
     c = c * (1 - img[..., 3:]) + img[..., :3] * img[..., 3:]
-    lum = (c @ np.array([.3, .59, .11]))[..., None] * img[..., 3:]; c = c * (1 - lum * np.array([-.035, .005, .085])) + img[..., 3:] * (1 - lum) ** 3 * np.array([-.004, -.002, .022])      # warm lights, indigo shadows
+    g = img[..., 3:]; c = np.clip(c, 0, 1.2); c += g * .55 * c * (1 - c) * (c - .47)                                  # deeper shadows, brighter lights
+    lum = (c @ np.array([.3, .59, .11]))[..., None]; c = c * (1 - g * lum * np.array([-.05, .0, .12])) + g * (1 - lum.clip(0, 1)) ** 3 * np.array([-.004, -.002, .026])      # warm lights, indigo shadows
     # the middle sits behind the vault: softer and quieter
     e = n / 2048; m = smooth(.27, .17, np.abs(x - .5)) * smooth(.20, .27, y) * smooth(.755, .69, y); c += (blur(c, 5 * e) - c) * (m * .85)[..., None]; c += (c.mean((0, 1)) * .5 + .08 - c) * (m * .10)[..., None]
     hot = np.clip(c - .80, 0, 1); c += blur(hot, 9 * e) * .55 + blur(hot, 38 * e) * .45 * np.array([1, .86, .72])

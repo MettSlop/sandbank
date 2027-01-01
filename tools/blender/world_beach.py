@@ -6,7 +6,7 @@ from bpy.types import NodeSocket
 from mathutils import Euler
 from PIL import ImageFilter
 rng = np.random.default_rng(7)
-Q = 1 if FINAL else float(os.environ.get('Q', .5))      # mesh density
+Q = float(os.environ.get('Q', .75 if FINAL else .45))      # mesh density
 HOR, EYE, K = .31, 2.2, 35 / 36                         # horizon on screen, eye height, lens / sensor
 SUN = Vector((-.80, .06, .42)).normalized()             # direction towards the sun
 C = {k: np.array(lin(v)[:3]) for k, v in dict(horizon='#FFC06A', low='#FFDC9E', mid='#A2D6DC', top='#3F97C6').items()}
@@ -126,7 +126,7 @@ def grassy(name, root, tip, straw):
     m, t, i = new(name, rough=.45); v, h = att(t, 'v'), att(t, 'h'); c = ramp(t, h, [(0, straw), (.22, root), (.75, tip), (1, straw)])
     c = mixc(t, rng_(t, v, .55, 1), c, lin(straw)); c = nd(t, 'HueSaturation', Value=mth(t, 'ADD', .7, mth(t, 'MULTIPLY', v, .6)), Color=c); link(t, c, i['Base Color'])
     tr = nd(t, 'BsdfTranslucent', Color=nd(t, 'HueSaturation', Saturation=1.15, Value=1.5, Color=c)); out = t.nodes['Material Output']; link(t, nd(t, 'MixShader', i0=.45, i1=t.nodes['Principled BSDF'].outputs[0], i2=tr), out.inputs[0]); return m
-def haze(col='#FFC88A', start=10, k=150, top=.80, strength=.95):
+def haze(col='#FFC88A', start=10, k=175, top=.80, strength=.95):
     """Sea air: every surface melts into the horizon colour with distance."""
     for m in bpy.data.materials:
         t = m.node_tree
@@ -191,7 +191,7 @@ def ground(x, y, fine=True):
     dry = sstep(1, 6, i) * sstep(4.9, 6.5, y); z = z + dry * ((fbm(x * .55, y * .55, 4, 2) - .5) * .34)
     side = sstep(1.35, 2.5, np.abs(x + .12 * np.sin(y * 3))) * sstep(6.4, 4.6, y); z = z + side * (.06 + .24 * fbm(x * 1.5, y * 1.5, 3, 8))
     if fine:                                               # wind ripples, and sand blown over the deck
-        p = sstep(.42, .6, fbm(x * .35, y * .35, 3, 14)) * dry; w = x * 5.2 + y * 6.4 + 5 * fbm(x * .8, y * .8, 3, 9); z = z + (.25 + .75 * p) * dry * .016 * (1 - np.abs(np.sin(w * 1.15))) * sstep(26, 12, y)
+        p = sstep(.42, .6, fbm(x * .35, y * .35, 3, 14)) * dry; w = x * 5.2 + y * 6.4 + 5 * fbm(x * .8, y * .8, 3, 9); z = z + np.maximum((.25 + .75 * p) * dry, side * .7) * .016 * (1 - np.abs(np.sin(w * 1.15))) * sstep(26, 12, y)
         z = z + .012 * (fbm(x * 11, y * 11, 4, 4) - .5) * 2 * np.maximum(dry, side * .6)
     return z
 def prints():
@@ -206,7 +206,7 @@ def land():
         x, y = X[a:b, c:d] - p[0], Y[a:b, c:d] - p[1]; f = (x * t[0] + y * t[1]) / .165; s = (x * -t[1] + y * t[0]) / (.066 * (1 + .25 * f)); q = np.sqrt(np.minimum(f * f + s * s, 9)); Z[a:b, c:d] += -.045 * sstep(1.1, .55, q) + .016 * np.exp(-((q - 1.35) / .3) ** 2)
     d = Y - shore(X) + .9 * (fbm(X * .35, Y * .2, 3, 6) - .5); wet = sstep(-6.5, -1.0, d + 1.6 * (fbm(X * .5, Y * .9, 3, 16) - .5))
     m, t, i = new('sand', rough=.95); o, w = obj(t), att(t, 'v'); a = tex(t, o, .9, 6, .6); b = tex(t, o, 55, 3, .7); g = tex(t, o, 260, 2, .6)
-    c = ramp(t, mth(t, 'ADD', mth(t, 'MULTIPLY', a, .6), mth(t, 'ADD', mth(t, 'MULTIPLY', b, .25), mth(t, 'MULTIPLY', g, .2))), [(.38, '#C59A68'), (.50, '#E4C293'), (.62, '#F8E4BF')])
+    c = ramp(t, mth(t, 'ADD', mth(t, 'MULTIPLY', a, .6), mth(t, 'ADD', mth(t, 'MULTIPLY', b, .25), mth(t, 'MULTIPLY', g, .2))), [(.38, '#C6A078'), (.50, '#E5C9A0'), (.62, '#FAEACB')])
     c = mixc(t, w, c, mixc(t, 1, c, lin('#8F7C68'), 'MULTIPLY')); link(t, c, i['Base Color']); link(t, rng_(t, w, .25, .95, .95, .09), i['Roughness']); link(t, mth(t, 'MULTIPLY', w, .6), i['Coat Weight']); i['Coat Roughness'].default_value = .04
     link(t, bump(t, mth(t, 'ADD', mth(t, 'MULTIPLY', b, .6), mth(t, 'MULTIPLY', g, .5)), rng_(t, w, .1, .9, 1., .05), .022), i['Normal']); mesh('land', np.dstack([X, Y, Z]), gridf(k, n), m, {'v': wet.ravel()})
 def sea():
@@ -223,7 +223,7 @@ def sea():
     m, t, i = new('sea', rough=.07); o, f, cr = obj(t), att(t, 'v'), att(t, 'h'); i['IOR'].default_value = 1.33
     lace = nd(t, 'TexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=nd(t, 'VectorMath', {'operation': 'ADD'}, i0=stretch(t, o, (1, .7, 1)), i1=nd(t, 'TexNoise', Vector=o, Scale=2.2, Detail=5.).node.outputs[1]), Scale=3.4); n = tex(t, o, 3.2, 6, .65)
     cov = mth(t, 'ADD', f, mth(t, 'SUBTRACT', mth(t, 'MULTIPLY', n, .5), mth(t, 'ADD', .25, mth(t, 'MULTIPLY', rng_(t, lace, 0, .32), .62)))); cov = rng_(t, cov, .26, .50)
-    water = mixc(t, rng_(t, cr, -.1, .5), lin('#1B6A76'), lin('#63B9A9')); deep = rng_(t, nd(t, 'SeparateXYZ', i0=o).node.outputs[1], 22, 90); water = mixc(t, deep, water, lin('#2A7F92')); water = mixc(t, att(t, 's'), water, lin('#9C8A6C'))
+    water = mixc(t, rng_(t, cr, -.1, .5), lin('#0E6E7C'), lin('#5CBFAE')); deep = rng_(t, nd(t, 'SeparateXYZ', i0=o).node.outputs[1], 22, 90); water = mixc(t, deep, water, lin('#1C7E96')); water = mixc(t, att(t, 's'), water, lin('#9C8A6C'))
     link(t, mixc(t, cov, water, lin('#FFF6E8')), i['Base Color']); link(t, mth(t, 'ADD', .07, mth(t, 'MULTIPLY', cov, .7)), i['Roughness']); i['Subsurface Radius'].default_value = (.5, .6, .6); i['Subsurface Scale'].default_value = .2; link(t, mth(t, 'MULTIPLY', cov, .3), i['Subsurface Weight'])
     rip = tex(t, stretch(t, o, (.55, 1.1, 1)), 2.6, 5, .6, .4); link(t, bump(t, mth(t, 'MULTIPLY', n, cov), .5, .1, bump(t, rip, .45, .09)), i['Normal'])
     mesh('sea', np.dstack([X, Y, Z]), gridf(M, N), m, {'v': np.clip(foam, 0, 1.2).ravel(), 'h': (lift + .5 * (Z - SEA) * far).ravel(), 's': sstep(2.8, 0, d).ravel()})
@@ -351,7 +351,7 @@ def tuft(n, hmin, hmax, spread, m, ears=0, seg=9):
     return mesh('tuft', V, F, m, {'v': v, 'h': hh}, loc=(0, -70, 0))
 def plants(keep):
     m = grassy('marram', '#5F8240', '#A8B65C', '#D9C48A'); big = [tuft(230, .40, 1.0, .14, m, 3) for _ in range(5)]; small = [tuft(100, .3, .75, .13, m, 1) for _ in range(4)]; far = [tuft(60, .4, .9, .3, m, 0, 5) for _ in range(3)]; n = 0
-    for x, y, s in ((-2.45, 4.75, .80), (-2.62, 5.15, .95), (-2.95, 5.5, 1.05), (-2.38, 4.35, .55), (2.5, 4.9, .85), (2.72, 5.3, 1.0), (3.0, 5.65, 1.05), (2.42, 4.5, .55), (-3.35, 5.9, 1.0), (3.45, 6.1, 1.0)): copy(big[n % 5], (x, y, float(ground(np.array(x), np.array(y)))), rng.normal(0, .5), s, (0, .05)); n += 1
+    for x, y, s in ((-2.45, 4.75, .80), (-2.62, 5.15, .95), (-2.95, 5.5, 1.05), (-2.38, 4.35, .55), (2.5, 4.9, .85), (2.72, 5.3, 1.0), (3.0, 5.65, 1.05), (2.42, 4.5, .55), (-3.35, 5.9, 1.0), (3.45, 6.1, 1.0)): copy(big[n % 5], (x, y, float(ground(np.array(x), np.array(y)))), rng.normal(0, .5), s, (0, .05)); n += 1; [copy(small[rng.integers(4)], (x + a, y + b, float(ground(np.array(x + a), np.array(y + b)))), rng.random() * 6, rng.uniform(.3, .62)) for a, b in rng.normal(0, .2, (6, 2)) if abs(x + a) > 2.28]
     for _ in range(9000):
         y = 1 / rng.uniform(1 / 30, 1 / 5.4); x = rng.uniform(-.68, .68) * y; i = shore(x) - y
         if abs(x) < 2.5 or i < 6: continue
@@ -387,10 +387,10 @@ def toys():
     tower(0, .05, .17, .50); [C.append(box(s, (cx + a, cy + b, g + .08), .025, wet)) for s, a, b in (((.68, .1, .22), 0, -.22), ((.68, .1, .22), 0, .28), ((.1, .5, .22), -.34, 0), ((.1, .5, .22), .34, 0))]; lathe([(.72, -.06), (.60, .025), (.5, .04), (0, .05)], (cx, cy, g), wet, 48)
     mesh('stick', *tube([(cx, cy + .05, g + .5), (cx, cy + .05, g + .86)], np.array([.006, .005]), 8, (0, 1, 0)), mat('stick', '#C9A878')); mesh('pennant', [(cx, cy + .05, g + .85), (cx + .2, cy + .03, g + .78), (cx + .2, cy + .03, g + .78), (cx, cy + .05, g + .71)], [(0, 1, 2, 3)], teal)
     star = mat('star', '#EE8457', .8, sss=.15, bump=.7, bump_scale=130, vary=.12)
-    for px, py, s, r in ((-.86, 3.62, .078, .4), (2.05, 4.35, .06, 1.1)):
+    for px, py, s, r in ((-.70, 3.60, .078, .4), (2.05, 4.35, .06, 1.1)):
         a = np.linspace(0, math.tau, 81)[:-1]; rr = .42 + .58 * (np.abs(np.cos(a * 2.5)) ** 2.2); rings = np.linspace(1, 0, 9); R = rings[:, None] * rr; h = .24 * np.sqrt(np.clip(1 - rings[:, None] ** 2, 0, 1)) * (.55 + .45 * rr); o = mesh('star', np.stack([R * np.cos(a), R * np.sin(a), h], -1), gridf(80, 9, True), star, loc=(px, py, max(.002, float(ground(np.array(px), np.array(py))))), ); o.scale = (s,) * 3; o.rotation_euler[2] = r
     shell = mat('shell', '#FBE6CF', .35, coat=.3, vary=.12)
-    for px, py, s, r in ((-.66, 3.52, .034, 2.2), (.80, 3.48, .03, .6), (.90, 3.60, .022, 2.9), (-1.75, 4.2, .034, 1.0), (1.4, 4.1, .03, 4.0), (-1.55, 4.95, .03, 5.), (1.95, 4.2, .035, .3)):
+    for px, py, s, r in ((-.50, 3.50, .034, 2.2), (.70, 3.46, .03, .6), (.79, 3.57, .022, 2.9), (-1.75, 4.2, .034, 1.0), (1.4, 4.1, .03, 4.0), (-1.55, 4.95, .03, 5.), (1.95, 4.2, .035, .3)):
         u, v = np.meshgrid(np.linspace(-1.25, 1.25, 61), np.linspace(0, 1, 14)); q = v * (1 + .045 * np.cos(u * 30)); o = mesh('shell', np.stack([q * np.sin(u), q * np.cos(u) * .92, .42 * np.sin(np.clip(v, 0, 1) * math.pi * .92) * np.cos(u * .9) + .05 * v * np.cos(u * 30) * .7], -1), gridf(61, 14), shell, loc=(px, py, .004 + max(0, float(ground(np.array(px), np.array(py)))))); o.scale = (s,) * 3; o.rotation_euler[2] = r; o.modifiers.new('s', 'SOLIDIFY').thickness = .05
 def sails():
     w, h = mat('sail', '#FFF5E3', .8), mat('hull', '#7A3E2C', .5); red = mat('redsail', '#D9573F', .8)

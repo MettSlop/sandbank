@@ -103,7 +103,7 @@
 <path d="M113 122L112.7 121.3L112.2 120.4L111.7 119.3L111.1 118L110.6 116.7L110.2 115.4L110 114.1L110 112.9L110.4 111.7L111 110.4L111.9 109.1L112.8 107.8L113.8 106.5L114.7 105.4L115.5 104.5L116 103.8" fill="none" stroke="#98f2d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M102 122L101.7 121.6L101.2 121L100.7 120.3L100.1 119.5L99.6 118.7L99.2 117.9L99 117.1L99 116.4L99.4 115.7L100.1 115L101 114.3L102.1 113.6L103.1 112.8L104 112.1L104.7 111.5L105 110.8L105 110.1L104.6 109.4L104.1 108.7L103.4 108L102.6 107.4L102 106.8L101.4 106.4L101 106" fill="none" stroke="#2fc9a0" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M103 122L102.7 121.6L102.2 121L101.7 120.3L101.1 119.5L100.6 118.7L100.2 117.9L100 117.1L100 116.4L100.4 115.7L101 114.9L101.9 114.1L102.8 113.3L103.8 112.5L104.7 111.8L105.5 111.2L106 110.8" fill="none" stroke="#98f2d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-<ellipse cx="92" cy="68" rx="2.6" ry="2.6" fill="#ffffff"/>
-<ellipse cx="97" cy="60" rx="3.2" ry="3.2" fill="#ffffff"/>
-<ellipse cx="91" cy="51" rx="2.2" ry="2.2" fill="#ffffff"/>
+<ellipse cx="92" cy="68" rx="2.6" ry="2.6" fill="#98f2d4"/>
+<ellipse cx="97" cy="60" rx="3.2" ry="3.2" fill="#98f2d4"/>
+<ellipse cx="91" cy="51" rx="2.2" ry="2.2" fill="#98f2d4"/>
 </svg>

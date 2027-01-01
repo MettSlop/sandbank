@@ -231,7 +231,7 @@ export class UI {
       css('#goals', { left: gl, top: y - band, width: left + across - kn - 6 - gl, height: goalsH }); css('.stop', { left: left + across - kn, top: y - band + (goalsH - kn) / 2, width: kn, height: kn }); css('#tools', { left, top: front + edge + g * .5, width: across, height: tl });
     } else {
       cx = w * .08; const gap = clamp(W * .022, 10, 34), side = (across - w) / 2, col = Math.min(230, x - side - L - gap * 1.6), things = this.game?.things?.length || 0, row = clamp(h * .13, 34, 58);
-      css('#goals', { left: x - side - gap - col, top: y + h * .03, width: col, height: row * (1 + things) + 36 }); css('#tools', { left: x + w + side + gap, top: y + h * .03, width: col, height: tl * 3 + g * 2 }); css('.stop', { left: W - R - kn - 14, top: T + 12, width: kn, height: kn });
+      css('#goals', { left: x - side - gap - col, top: y + h * .03, width: col, height: row * (1 + things) + 50 }); css('#tools', { left: x + w + side + gap, top: y + h * .03, width: col, height: tl * 3 + g * 2 }); css('.stop', { left: W - R - kn - 14, top: T + 12, width: kn, height: kn });
     }
     css('#stage', { left: x, top: y, width: w, height: h }); css('#sand', { left: w * ix / fw, top: h * iy / fh, width: w * iw / fw, height: h * ih / fh });
     css('#crab', { left: cx, top: ledge * h / fh - ch * .97, width: ch * this.crabK, height: ch }); css(this.meter, { bottom: h - ledge * h / fh - 1, right: w * .03, height: met });

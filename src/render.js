@@ -12,11 +12,11 @@ const SILT_RGB = ['#4d5156', '#74797e', '#969ba0'];
 
 // How each world is lit. sun = where the light comes from, hard = how dark the deep gets, water = moving light ripples, spark = glints
 const MOOD = {
-  beach: { sun: [-0.5, -0.75], tint: '#fff3dc', sky: '#d3dcff', hard: 0.62, water: 0, spark: 0.5 },
-  harbour: { sun: [-0.62, -0.62], tint: '#ffeadf', sky: '#d6ccff', hard: 0.64, water: 0, spark: 0.5 },
-  desert: { sun: [-0.35, -0.88], tint: '#fff3d6', sky: '#ffdcc4', hard: 0.62, water: 0, spark: 0.5 },
-  deepsea: { sun: [-0.22, -0.9], tint: '#effffb', sky: '#b8e2ff', hard: 0.62, water: 1, spark: 1 },
-  moon: { sun: [-0.66, -0.62], tint: '#ffffff', sky: '#c3ccf5', hard: 0.78, water: 0, spark: 1.4 },
+  beach: { sun: [-0.5, -0.75], tint: '#fff3dc', sky: '#d3dcff', hard: 0.78, water: 0, spark: 0.5 },
+  harbour: { sun: [-0.62, -0.62], tint: '#ffeadf', sky: '#d6ccff', hard: 0.78, water: 0, spark: 0.5 },
+  desert: { sun: [-0.35, -0.88], tint: '#fff3d6', sky: '#ffdcc4', hard: 0.78, water: 0, spark: 0.5 },
+  deepsea: { sun: [-0.22, -0.9], tint: '#effffb', sky: '#b8e2ff', hard: 0.78, water: 1, spark: 1 },
+  moon: { sun: [-0.66, -0.62], tint: '#ffffff', sky: '#c3ccf5', hard: 0.86, water: 0, spark: 1.4 },
 };
 
 // ---------------------------------------------------------------- shaders
@@ -42,14 +42,14 @@ vec3 tone(int c,float v,float calm){
 // Dry sand in soft light. sl = slope of its surface, lit 0..1, thin 0..1 = light gets through, F = fine()
 vec3 sand(vec3 a,vec2 sl,float lit,float thin,float wet,vec3 glow,vec4 F){
   vec3 L=normalize(vec3(uSun.xy,1.)),h=normalize(L+vec3(0,0,1)),n=normalize(vec3(sl,1.)),m=normalize(vec3(sl+(F.yz-.5)*mix(.78,.36,wet),1.));
-  lit=mix(1.,lit,uHard); float d=(mix(dot(n,L),dot(m,L),.65)+.2)/(L.z+.2);
+  lit=mix(1.,lit,uHard); float d=mix(dot(n,L),dot(m,L),.6)/L.z;
   a*=1.+(F.x-.5)*.28+(F.w-.5)*.20; a*=1.+.42*smoothstep(.91,1.,F.w)-.42*smoothstep(.09,.0,F.w);
-  a=mix(a,pow(a,vec3(1.28))*.58,wet);
-  vec3 o=a*(uTint*max(d,0.)*lit*.87+uSky*(.18-.07*n.y)*(.75+.25*lit));
+  a=mix(a,pow(a,vec3(1.32))*.52,wet);
+  vec3 b=a*mix(vec3(1),a/max(a.r,max(a.g,max(a.b,.01))),.45),o=a*uTint*max(d,0.)*lit*.86+b*uSky*(.18-.07*n.y)*(.8+.2*lit);   // light from the sun, and light that has been around between the grains
   o+=a*vec3(1.1,.94,.78)*thin*.30;                                                     // light through thin edges
   o+=mix(a,vec3(1),.22)*(1.-n.z)*.30*(.35+.65*lit);                                    // velvet
   o+=uTint*pow(sat(dot(m,h)),18.)*.022*lit*(1.-wet);
-  o+=mix(uTint,uSky,.3)*(pow(sat(dot(m,h)),70.)*.55+pow(sat(dot(n,h)),16.)*.07)*wet*(.3+.7*lit);
+  o+=mix(uTint,uSky,.3)*(pow(sat(dot(m,h)),90.)*.34+pow(sat(dot(n,h)),30.)*.04)*wet*(.3+.7*lit);
   return o+a*glow;
 }
 // a few flat facets, slowly turning through the light
@@ -123,7 +123,7 @@ void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); int c=at(p); oA=oB=oF=vec4(0); if(c==0)return; if(c>7)return;
   float v=texelFetch(uV,p,0).r*255.,s=texelFetch(uS,p,0).r*255.,n=0.; for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){ivec2 k=p+ivec2(i,j);if(k.x<0||k.x>=int(R.x)||k.y>=int(R.y)||at(k)>0)n+=.04;}
   bool free=p.y<int(R.y)-1&&at(p+ivec2(0,1))==0; float air=s>127.?1.:(s>4.||free)?1.-smoothstep(.45,.8,n):0.; // s: 128 = in the air, plus half its speed
-  int k=(c-1)*3,t=v<79.5?0:v<175.5?1:2; vec3 a=sqrt(mix(uPal[k+t],uPal[k+1],.68)*(.965+.07*fract(v*.6180339))); // loose sand has been stirred: its tones lie closer together
+  int k=(c-1)*3,t=v<79.5?0:v<175.5?1:2; vec3 a=sqrt(mix(uPal[k+t],uPal[k+1],mix(.82,.4,air))*(.965+.07*fract(v*.6180339))); // sand in a heap has been stirred: its tones lie closer together
   oA=vec4(a,1)*(1.-air); oB=vec4(a,1)*air; float gl=texelFetch(uF,p,0).r; oF=vec4((texelFetch(uW,p,0).r>0.?1.:0.)*(1.-air),gl*(1.-air),gl,1.-air); // b: glow, also in the air
 }`;
 const BLUR = HEAD + `
@@ -142,11 +142,11 @@ uniform sampler2D uA,uB; uniform float uKeep; in vec2 vUv; out vec4 o;
 void main(){ vec4 s=vec4(0); float W=0.; for(int i=-4;i<=4;i++){float f=float(i),w=exp(-f*f/9.);s+=w*texture(uA,vUv+vec2(0,f*2.6)/R);W+=w;} o=max(s/W,mix(s/W,texture(uB,vUv-vec2(0,2.)/R),uKeep)-.002); }`;
 // Shape of the heap from three blurs: xy slope, z light, w how full
 const SHAPE = HEAD + `
-uniform sampler2D uS0,uS1,uS2; uniform vec3 uSun; in vec2 vUv; out vec4 o;
+uniform sampler2D uS0,uS1,uS2,uS3; uniform vec3 uSun; in vec2 vUv; out vec4 o;
 vec2 slope(sampler2D t,float d){vec2 e=d/R;return vec2(texture(t,vUv-vec2(e.x,0)).a-texture(t,vUv+vec2(e.x,0)).a,texture(t,vUv-vec2(0,e.y)).a-texture(t,vUv+vec2(0,e.y)).a);}
 void main(){
-  vec2 n=slope(uS0,1.)*.55+slope(uS1,2.)*1.5+slope(uS2,4.)*2.6; vec2 l=uSun.xy/R;
-  float u=.34*texture(uS1,vUv+l*7.).a+.36*texture(uS2,vUv+l*20.).a+.30*texture(uS2,vUv+l*44.).a;
+  vec2 n=slope(uS0,1.)*.45+slope(uS1,2.)*1.1+slope(uS2,4.)*1.8+slope(uS3,8.)*2.6; vec2 l=uSun.xy/R;
+  float u=.28*texture(uS1,vUv+l*7.).a+.32*texture(uS2,vUv+l*20.).a+.40*texture(uS3,vUv+l*46.).a;
   o=vec4(n,1.-.86*pow(u,1.5),texture(uS0,vUv).a);
 }`;
 // What shines: sand on its way by magic. And a little colour bouncing off the rest
@@ -157,11 +157,11 @@ void main(){ vec3 s=vec3(0); for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec2 u=vUv
 // ---- the picture
 // colour and height of every grain of it. Height: bare wall 0, every picture in front of it one higher
 const PICA = HEAD + `
-uniform sampler2D uPic; uniform vec3 uPal[27]; uniform float uLayers; layout(location=0) out vec4 o; layout(location=1) out vec4 o1;
+uniform sampler2D uPic; uniform vec3 uPal[27]; uniform float uLayers,uFront; layout(location=0) out vec4 o; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 void main(){
-  vec4 t=texelFetch(uPic,ivec2(gl_FragCoord.xy),0); int b=int(t.r*255.+.5),c=b&15; if(c==0){o=o1=vec4(0);return;}
+  vec4 t=texelFetch(uPic,ivec2(gl_FragCoord.xy),0); int b=int(t.r*255.+.5),c=b&15; if(c==0){o=o1=o2=vec4(0);return;}
   float v=t.g*255.; int k=(c-1)*3+(v<79.5?0:v<175.5?1:2); vec3 a=uPal[k]*(.975+.05*fract(v*.6180339));
-  o=vec4(sqrt(a),1); o1=vec4((uLayers-t.b*255.+.6)/6.,sqrt(dot(a,vec3(.3,.5,.2))),(b&16)>0?1.:0.,1);
+  o=vec4(sqrt(a),1); o2=o*step(uFront+.5,t.b*255.); o1=vec4((uLayers-t.b*255.+.6)/6.,sqrt(dot(a,vec3(.3,.5,.2))),(b&16)>0?1.:0.,1);
 }`;
 const TILE_V = HEAD + `
 layout(location=0) in vec2 aT; out vec2 vUv;
@@ -203,7 +203,7 @@ void main(){
 }`;
 
 const MAIN = HEAD + SAND + ENV + `
-uniform sampler2D uV,uMixA,uMixF,uS0,uS1,uCur,uShape,uArt,uArtN,uP2,uNear,uFar,uWall; uniform vec4 uBrush; uniform float uWalls,uWater,uPick,uSweep,uSlow; in vec2 vUv; out vec4 o;
+uniform sampler2D uV,uMixA,uMixF,uS0,uS1,uCur,uShape,uArt,uArtN,uP1,uP2,uSmoke,uNear,uFar,uWall; uniform vec3 uBrush; uniform vec4 uOpen; uniform float uWalls,uWater,uSweep,uSlow,uLayers; in vec2 vUv; out vec4 o;
 void main(){
   vec2 g=vUv*G; float aa=.75/uPx;
   // the polished edge of the glass mirrors what lies next to it
@@ -212,7 +212,7 @@ void main(){
   vec3 near=texture(uNear,vUv).rgb,far=texture(uFar,vUv).rgb,glow=near*1.15+far*.75; float cau=0.;
   if(uWater>0.){
     vec2 a=texture(uNoise,g/78.+vec2(uT*.021,uT*.013)).xy,b=texture(uNoise,g/61.-vec2(uT*.017,-uT*.019)).xy;
-    float k=1.-abs(a.x+b.x-1.)*3.4; cau=uWater*pow(sat(k),5.)*(1.-vUv.y*.55);
+    float k=1.-abs(a.x+b.x-1.)*2.6; cau=uWater*pow(sat(k),4.)*.62*(1.-vUv.y*.55);
   }
   // ---- wall and picture, already lit
   int ac=int(A.a*255.+.5); float hgt=B.a*6.,sandy=ac>0?1.:0.,wet=ac>0?step(.5,B.b):0.; vec2 sl=(B.xy-.5)*2.; vec3 col=A.rgb*A.rgb*2.;
@@ -222,20 +222,24 @@ void main(){
   if(ac>0&&ac<7)col+=uTint*glint(F,r)*.55*(1.-.8*sh)*(1.-.7*ao);
   if(wet>.5)col+=uTint*pow(sat(dot(normalize(vec3(sl+(F.yz-.5)*.3,1.)),normalize(vec3(-.28+.3*sin(uT*.4+g.y*.03),-.36+.2*cos(uT*.31+g.x*.03),1.)))),50.)*.16*(1.-ao);
   if(uSweep>0.){ float k=(g.x+g.y*.55)/190.-uSweep*1.35+.18; col+=(col*1.5+uTint*.08)*exp(-k*k*190.)*sandy; }
-  // what this stroke takes shimmers, the rest steps back
-  if(uBrush.w>0.&&ac>0){
-    float d=length(uBrush.xy-g);
-    if(abs(float(ac)-uPick)<.5){ float w=.5+.5*sin(uT*3.2-d*.16),tw=smoothstep(.62,.95,F.w)*pow(.5+.5*sin(uT*4.+F.x*60.+F.y*40.),6.),nr=.35+.65*exp(-d/34.); col=col*(1.+uBrush.w*(.05+.13*w*w*nr+.8*tw*nr))+uTint*tw*nr*uBrush.w*.12; }
-    else col*=1.-.24*uBrush.w;
+  // pictures whose turn is still to come wait behind smoked glass. uOpen: where the light spreads from, how far it is, which picture is in front
+  if(hgt>.3&&hgt<uLayers-uOpen.w+1.){
+    float d=length(g-uOpen.xy)/150.+(texture(uNoise,g/90.).x-.5)*.16,k=uOpen.z*1.6-d,w=hgt<uLayers-uOpen.w+.2?1.:uOpen.z>=1.?0.:1.-smoothstep(0.,.26,k);
+    if(w>0.){
+      vec2 p=r/vec2(R.x,PR); vec4 s=texture(uSmoke,p); vec3 c=s.rgb/max(s.a,.02); c*=c; c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.38)*mix(vec3(.9,.92,1.),uSky,.5);
+      float front=sat((texture(uP1,p+uSun.xy*9./vec2(R.x,PR)).r*6.-hgt)*1.1),q=g.x*.8+g.y; c=c*.26+uSky*(.006+.010*smoothstep(.55,1.,sin(q*.085+1.)));   // dim and grey, with the room mirrored in it
+      col=mix(col,c*(1.-.62*max(ao,front))*(1.-.35*sh),w); sl*=1.-w; wet*=1.-w; sandy*=1.-.85*w;
+    }
+    if(uOpen.z<1.&&hgt>uLayers-uOpen.w+.2){ float b=exp(-pow((k-.16)*8.,2.)); col+=(col*1.1+uTint*.05)*b+uTint*smoothstep(.80,.97,F.w)*b*.45; }
   }
   // ---- loose sand that lies or slides
   if(S.w>.01){
-    float v=texelFetch(uV,ivec2(clamp(r+(F.yz-.5)*1.6,vec2(0),R-1.)),0).r*255.; vec4 f=fine(r+rnd2(v)*83.),a0=texelFetch(uMixA,ivec2(clamp(r+(f.yz-.5)*2.6,vec2(0),R-1.)),0),s0=texture(uS0,vUv),m=texture(uMixF,vUv);
+    float v=texelFetch(uV,ivec2(clamp(r+(F.yz-.5)*1.6,vec2(0),R-1.)),0).r*255.; vec4 f=fine(r+rnd2(v)*83.); f.xyz=(f.xyz-.5)*1.35+.5; vec4 a0=texelFetch(uMixA,ivec2(clamp(r+(f.yz-.5)*3.2,vec2(0),R-1.)),0),s0=texture(uS0,vUv),m=texture(uMixF,vUv);
     float al=smoothstep(.27,.43,S.w+(f.x-.5)*.30+(f.w-.5)*.10);
     if(al>0.){
       vec3 c2=s0.rgb/max(s0.a,.01),c=a0.a>.25?mix(a0.rgb/a0.a,c2,.35):c2; c*=c; m.xy/=max(m.a,.3);
       vec3 M=texture(uNoise,r/46.).xyz-.5,Q=texture(uNoise,vec2(r.x/260.,r.y/120.)).xyz-.5; float s1=texture(uS1,vUv).a,up=smoothstep(.72,.10,texture(uS0,vUv+uSun.xy*2.6/R).a),thin=sat(1.-s1*1.15);
-      vec2 q=S.xy*1.15+M.yz*.12+Q.yz*.40; q/=1.+.30*length(q);
+      vec2 q=S.xy*1.35+M.yz*.14+Q.yz*.34; q/=1.+.28*length(q);
       vec3 s=sand(c,q,S.z,thin,m.x,glow*1.1+cau*.8*S.z*uTint,f)*(1.+Q.x*.12);
       s+=(c*.50+uTint*.055)*up*(.5+.5*S.z)*(1.-.4*m.x);                               // the crest in the sun
       s+=uTint*glint(f,r)*.6*S.z;
@@ -245,10 +249,10 @@ void main(){
   }
   // ---- falling sand: a curtain with fine streaks
   if(K.a>.004){
-    float q=max(1.,uPx*${1 / 1.5 / U})/256.,v=sqrt(uSlow); vec4 a=texture(uFine,vec2(r.x*q,r.y*q*.12-uT*.35*v)),b=texture(uFine,vec2(r.x*q*.45+.3,r.y*q*.035-uT*.10*v)); vec3 c=K.rgb/K.a; c*=c;
-    float n=(a.x*.45+b.x*.55-.5)*2.,D=K.a*1.7,al=smoothstep(-.2,.2,D-.5-n*.55-(a.w-.5)*.45)*sat(D*6.);
+    float q=max(1.,uPx*${1 / 1.5 / U})/256.,v=sqrt(uSlow); vec4 a=texture(uFine,vec2(r.x*q,r.y*q*.34-uT*.9*v)),b=texture(uFine,vec2(r.x*q*.5+.3,r.y*q*.05-uT*.14*v)); vec3 c=K.rgb/K.a; c*=c;
+    float n=(a.x*.4+b.x*.6-.5)*2.,D=K.a*1.6,al=smoothstep(-.3,.3,D-.58-n*.42-(a.w-.5)*.95)*sat(D*4.);
     float side=sat(.5+(texture(uCur,vUv+vec2(3.,1.)/R).a-texture(uCur,vUv-vec2(3.,1.)/R).a)*1.5),deep=texture(uS1,vUv).a;   // a round stream, lit from the left
-    vec3 s=c*(uTint*(.66+.34*side)+uSky*.16)*(1.+n*.13+(a.w-.5)*.26+.35*smoothstep(.92,1.,a.w)-.3*smoothstep(.08,.0,a.w))*(1.-.12*deep)+c*glow;
+    vec3 s=c*(uTint*(.66+.34*side)+uSky*.16)*(1.+n*.12+(a.w-.5)*.30+.4*smoothstep(.91,1.,a.w)-.36*smoothstep(.09,.0,a.w))*(1.-.12*deep)+c*glow;
     col=mix(col,s,al); sl*=1.-al; sandy=max(sandy,al);
   }
   // ---- the light in your fingertip
@@ -322,7 +326,7 @@ void main(){
   gl_Position=vec4(p.x/G.x*2.-1.,1.-p.y/G.y*2.,0,1); gl_PointSize=uPx*(.5+c*c*1.5)*1.6;
 }`;
 const MOTE = HEAD + `uniform vec3 uGlow; uniform float uWater; in float vA; out vec4 o;
-void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);float m=exp(-r*r*4.)-.018;float ring=uWater*.5*exp(-pow((r-.72)*7.,2.));o=vec4(pow(uGlow,vec3(.45))*max(m+ring,0.)*vA*.42,0);}`;
+void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);float m=exp(-r*r*4.)-.018;float ring=uWater*.5*exp(-pow((r-.72)*7.,2.));o=vec4(pow(uGlow,vec3(.45))*max(m+ring,0.)*vA*.3,0);}`;
 
 const GLASS = HEAD + `
 uniform sampler2D uPane,uNear,uFar; uniform float uDanger,uPulse,uTilt,uPx,uT; uniform vec3 uGlow,uTint; in vec2 vUv; out vec4 o;
@@ -346,21 +350,21 @@ void main(){
 }`;
 
 // ---------------------------------------------------------------- small helpers
-const noise01 = (seed) => { let s = seed; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296; };
-function cloudPixels() { // r = soft clouds, gb = their slope, a = white noise
-  const S = 256, h = new Float32Array(S * S), px = new Uint8Array(S * S * 4), rnd = noise01(1234567); let amp = 0.5;
+const noise01 = (seed) => () => { let t = seed = (seed + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function cloudPixels() { // r = soft clouds, gb = the slope of their big shapes, a = white noise
+  const S = 256, h = new Float32Array(S * S), b = new Float32Array(S * S), px = new Uint8Array(S * S * 4), rnd = noise01(1234567); let amp = 0.5;
   for (const f of [4, 8, 16, 32, 64]) {
     const g = new Float32Array(f * f).map(rnd), st = S / f, e = (t) => t * t * t * (t * (t * 6 - 15) + 10);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const gx = Math.floor(x / st), gy = Math.floor(y / st), u = e(x / st - gx), v = e(y / st - gy), gx1 = (gx + 1) % f, gy1 = (gy + 1) % f;
       h[y * S + x] += amp * ((g[gy * f + gx] * (1 - u) + g[gy * f + gx1] * u) * (1 - v) + (g[gy1 * f + gx] * (1 - u) + g[gy1 * f + gx1] * u) * v);
     }
-    amp *= 0.55;
+    amp *= 0.55; if (f === 16) b.set(h);
   }
   let lo = 9, hi = -9; for (const v of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const at = (a, b) => (h[((b + S) % S) * S + (a + S) % S] - lo) / (hi - lo), i = (y * S + x) * 4;
-    px[i] = at(x, y) * 255; px[i + 1] = 127.5 + (at(x + 1, y) - at(x - 1, y)) * 900; px[i + 2] = 127.5 + (at(x, y + 1) - at(x, y - 1)) * 900; px[i + 3] = rnd() * 256;
+    const at = (X, Y) => b[((Y + S) % S) * S + (X + S) % S] / (hi - lo), i = (y * S + x) * 4;
+    px[i] = (h[y * S + x] - lo) / (hi - lo) * 255; px[i + 1] = Math.max(0, Math.min(255, 127.5 + (at(x + 1, y) - at(x - 1, y)) * 1700)); px[i + 2] = Math.max(0, Math.min(255, 127.5 + (at(x, y + 1) - at(x, y - 1)) * 1700)); px[i + 3] = rnd() * 256;
   }
   return px;
 }
@@ -454,7 +458,7 @@ export class SandView {
     this.w = 300; this.h = 420; this.dpr = 1; this.q = 1; this.id = WORLDS[0].id;
     this.cell = new Uint8Array(N); this.push = new Uint8Array(N); this.zero = new Uint8Array(N); this.wallMask = new Uint8Array(N);
     this.pic = new Uint8Array(NP * 4); this.seen = [0, 0, 0, 0].map(() => new Uint8Array(NP)); this.dirty = new Uint8Array(TX * TY); this.tiles = new Float32Array(TX * TY * 2);
-    this.touch = { x: 0, y: 0, a: 0, p: 0, c: 0 }; this.sweepT = 0; this.pulse = 0; this.calm = 0; this.art = {}; this.slow = { n: 0, sum: 0, last: 0, tried: 0 };
+    this.touch = { x: 60, y: 64, a: 0 }; this.front = 0; this.open = 1; this.sweepT = 0; this.pulse = 0; this.calm = 0; this.art = {}; this.slow = { n: 0, sum: 0, last: 0, tried: 0 };
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.start(); });
     this.start();
@@ -472,8 +476,8 @@ export class SandView {
     this.in = {}; for (const k of ['uC', 'uV', 'uW', 'uF', 'uS']) this.in[k] = this.tex(GW, GH, [gl.R8, gl.RED, B], gl.NEAREST, C, this.zero);
     this.wall = this.tex(GW, GH, [gl.RGBA16F, gl.RGBA, gl.FLOAT], L, C, new Float32Array(N * 4).fill(-18));
     const two = (k, w, h, f) => { this[k] = this.target(w, h, f); this[k + '_'] = this.target(w, h, f); }, H = this.hdr;
-    this.mix = this.target(GW, GH, this.raw, 3); two('s0', GW, GH, H); two('s1', GW / 2, GH / 2, H); two('s2', GW / 4, GH / 4, H); two('cur', GW, GH); this.shape = this.target(GW, GH, H);
-    this.picT = this.tex(GW, PH, this.raw, gl.NEAREST, C); this.picA = this.target(GW, PH, this.raw, 2); two('p0', GW, PH, H); two('p1', GW / 2, PH / 2, H); two('p2', GW / 4, PH / 4, H);
+    this.mix = this.target(GW, GH, this.raw, 3); two('s0', GW, GH, H); two('s1', GW / 2, GH / 2, H); two('s2', GW / 4, GH / 4, H); two('s3', GW / 8, GH / 8, H); two('cur', GW, GH); this.shape = this.target(GW, GH, H);
+    this.picT = this.tex(GW, PH, this.raw, gl.NEAREST, C); this.picA = this.target(GW, PH, this.raw, 3); two('smoke', GW / 2, PH / 2, H); two('p0', GW, PH, H); two('p1', GW / 2, PH / 2, H); two('p2', GW / 4, PH / 4, H);
     two('n', GW / 2, GH / 2, H); two('f', GW / 4, GH / 4, H); this.trail = this.target(GW / 4, GH / 4, H);
     this.back = this.pane = this.scene = null; this.sim = null; this.wallMask.fill(0); this.walls = false; this.calm = 0; this.thingTex = {};
     for (const id in THINGS) this.loadThing(id);
@@ -586,42 +590,45 @@ export class SandView {
   }
   // Draw those tiles: wall, picture, rail
   still(n) {
-    const gl = this.gl, A = this.picA, L = { uLayers: this.deep, uPic: this.picT }; this.pass('pica', A, L);
-    const p0 = this.soft('p0', A.all[1], 0.45, PH), p1 = this.soft('p1', p0, 1.5, PH), p2 = this.soft('p2', p1, 5, PH);
+    const gl = this.gl, A = this.picA, L = { uLayers: this.deep, uPic: this.picT, uFront: this.front - (this.open < 1 ? 1 : 0) }; this.pass('pica', A, L);
+    const p0 = this.soft('p0', A.all[1], 0.45, PH), p1 = this.soft('p1', p0, 1.5, PH), p2 = this.soft('p2', p1, 5, PH); this.soft('smoke', A.all[2], 1.3, PH);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.fb); gl.viewport(0, 0, this.scene.w, this.scene.h); this.use('art', { ...L, uPA: A, uP0: p0, uP1: p1, uP2: p2, uBack: this.back, uPx: this.uPx, uT: 0 });
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.tiles.subarray(0, n * 2)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
   // A band of light runs over the picture once, e.g. when a hidden one comes out
   shine() { this.sweepT = 1e-3; }
 
-  // brush: { x, y, color, down } in grains, or null. down = rubbing, otherwise just pointing
+  // brush: { x, y, down } in grains, or null. down = rubbing, otherwise just pointing
   draw(sim, t, { brush = null, danger = 0 } = {}) {
     if (this.lost) return; this.pace(); const q = this.touch; this.tick = (this.tick || 0) + 1;
     if (sim.busy !== false || this.sim !== sim) this.calm = 0; else this.calm++;
-    if (this.calm > 40 && !sim.picDirty && this.baked && !brush && q.a < 0.01 && !this.sweepT && danger < 0.05 && (this.skip = !this.skip)) return; // nothing moves: half the frames will do
+    if (this.calm > 40 && !sim.picDirty && this.baked && !brush && q.a < 0.01 && this.open === 1 && !this.sweepT && danger < 0.05 && (this.skip = !this.skip)) return; // nothing moves: half the frames will do
     const gl = this.gl, dt = Math.min(0.1, Math.max(0, t - (this.t ?? t))); this.t = t;
     this.pulse += dt * (3 + danger * 5); const beat = Math.pow(0.5 + 0.5 * Math.sin(this.pulse), 1.6);
-    if (brush) { q.x = brush.x / U; q.y = brush.y / U; if (brush.color) q.c = brush.color; } // light and shimmer come and go softly
-    const go = (v, to, up, down) => v + (to - v) * (1 - Math.exp(-dt * (to > v ? up : down))); q.a = go(q.a, brush ? (brush.down === false ? 0.45 : 1) : 0, 22, 7); q.p = go(q.p, brush && brush.color ? (brush.down === false ? 0.5 : 1) : 0, 16, 6);
+    if (brush) { q.x = brush.x / U; q.y = brush.y / U; } // its light comes and goes softly
+    const go = (v, to, up, down) => v + (to - v) * (1 - Math.exp(-dt * (to > v ? up : down))); q.a = go(q.a, brush ? (brush.down === false ? 0.45 : 1) : 0, 22, 7);
+    // pictures behind sim.layer wait in the dark; when one's turn comes, the light spreads from where the finger was
+    const front = sim.layer ?? 99; if (this.sim !== sim || front < this.front) { this.front = front; this.open = 1; } else if (front > this.front) { this.front = front; this.open = 0; this.from = [q.x, Math.min(q.y, PH / U)]; }
+    if (this.open < 1) this.open = Math.min(1, this.open + dt / 1.2);
     if (this.sweepT && (this.sweepT += dt / 1.1) > 1) this.sweepT = 0;
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
     if (!this.baked) { this.pass('back', this.back, { uPx: this.uPx }); this.pass('pane', this.pane, { uPx: this.uPx }); }
     const tiles = this.picture(sim); if (tiles) this.still(tiles); this.baked = true;
     if (this.calm < 40) this.loose(sim, dt);
     const s = { uT: t, uPx: this.uPx, uNear: this.n, uFar: this.trail, uArtN: this.scene.all[1], uShape: this.shape, uCur: this.cur, uP2: this.p2 };
-    this.pass('main', null, { ...s, uV: this.in.uV, uMixA: this.mix, uMixF: this.mix.all[2], uS0: this.s0, uS1: this.s1, uArt: this.scene, uWall: this.wall, uWalls: this.walls ? 1 : 0, uBrush: [q.x, q.y, q.a < 0.01 ? 0 : q.a, q.p < 0.01 ? 0 : q.p], uPick: q.c, uSweep: this.sweepT });
+    this.pass('main', null, { ...s, uV: this.in.uV, uMixA: this.mix, uMixF: this.mix.all[2], uS0: this.s0, uS1: this.s1, uArt: this.scene, uWall: this.wall, uWalls: this.walls ? 1 : 0, uBrush: [q.x, q.y, q.a < 0.01 ? 0 : q.a], uSweep: this.sweepT, uLayers: this.deep, uP1: this.p1, uSmoke: this.smoke, uOpen: [...(this.from || [60, 64]), this.open, this.front] });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.use('mote', { ...s }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.POINTS, 0, 34);
+    this.use('mote', { ...s }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.POINTS, 0, 20);
     (sim.things || []).forEach((o, i) => { const z = THINGS[o.type], tex = this.thingTex[o.type], m = 2 * U; if (!z || !tex || o.got) return; this.use('sprite', { ...s, uFlip: 1, uTex: tex, uBox: [o.x - m, o.y - m, z.w + 2 * m, z.h + 2 * m], uSeed: i * 0.37, uTop: o.free === false ? this.deep - o.depth + 0.6 : 99 }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); });
     this.tilt = (this.tilt || 0) + ((sim.tiltNow || 0) - (this.tilt || 0)) * Math.min(1, dt * 8);
     this.pass('glass', null, { ...s, uPane: this.pane, uDanger: danger, uPulse: beat, uTilt: this.tilt });
     gl.disable(gl.BLEND);
   }
-  // The small passes for loose sand: colour, curtain, three sizes of softness, shape, glow
+  // The small passes for loose sand: colour, curtain, four sizes of softness, shape, glow
   loose(sim, dt) {
     this.read(sim); const M = this.mix, [A, B, F] = M.all; this.pass('mix', M, this.in);
     this.pass('blur', this.s0_, { uA: B, uB: B, uDir: [0.3 / GW, 1 / GH], uKeep: 0 }); this.pass('curtain', this.cur_, { uA: this.s0_, uB: this.cur, uKeep: Math.pow(0.7, dt * 60) }); [this.cur, this.cur_] = [this.cur_, this.cur];
-    this.soft('s0', A, 0.55); this.soft('s1', this.s0, 2); this.soft('s2', this.s1, 6); this.pass('shape', this.shape, { uS0: this.s0, uS1: this.s1, uS2: this.s2 });
+    this.soft('s0', A, 0.55); this.soft('s1', this.s0, 2); this.soft('s2', this.s1, 6); this.soft('s3', this.s2, 14); this.pass('shape', this.shape, { uS0: this.s0, uS1: this.s1, uS2: this.s2, uS3: this.s3 });
     this.pass('shine', this.n, { uA: A, uB: B, uM: F }); this.soft('n', this.n, 2); this.soft('n', this.n, 2.5);
     this.pass('blur', this.f_, { uA: this.n, uB: this.trail, uDir: [7 / GW, 0], uKeep: Math.pow(0.9, dt * 60) }); this.pass('blur', this.f, { uA: this.f_, uB: this.f_, uDir: [0, 7 / GH], uKeep: 0 }); [this.f, this.trail] = [this.trail, this.f];
   }

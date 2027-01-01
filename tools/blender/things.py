@@ -327,79 +327,70 @@ def lock():
 
 # ---------------------------------------------------------------- the bucket
 def bucket(W=400):
-    """Cream enamel, brass, a big window. Five pictures on one canvas, stacked: back, (sand), bucket, tint, lid or chain. Built upright on Z, front is -Y."""
+    """A child's beach bucket in matte frosted plastic. Neutral grey, the game gives it the sand's colour. Built upright on Z, front is -Y.
+    Stack: back x colour, sand, bucket x colour (body half see-through), lid x colour or chain. tint = where and how strongly the colour goes."""
     import json
-    stage(W, W, 3); HT = 1.8; R = lambda z: .80 + .20 * z / HT; g, cr, ink = gold(.18), enamel(CREAM), mat('inside', '#33274f', .35, coat=.6, vary=.05); white = mat('white', '#ffffff', .32, coat=.8)
-    def turn(pts, m, closed=True): o = lathe(pts + pts[:1] if closed else pts, seg=192); weld(o); put(o, m); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40)); return o
-    def half(o):                                                                # the part in front of the opening's widest line
-        c = box((6, 3, 8), (0, 1.5, 1), 0); carve(o, c); return o
-    def carve(o, c, flat=False):
-        b = o.modifiers.new('c', 'BOOLEAN'); b.object = c; b.operation = 'DIFFERENCE'; b.solver = 'EXACT'
-        if flat:                                                                # open surface: just drop the faces in front
-            import bmesh; o.modifiers.clear(); q = bmesh.new(); q.from_mesh(o.data); bmesh.ops.delete(q, geom=[f for f in q.faces if f.calc_center_median().y < 0], context='FACES'); q.to_mesh(o.data); q.free(); bpy.data.objects.remove(c); return
-        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-        bpy.ops.object.modifier_apply(modifier='c'); bpy.data.objects.remove(c)
-    bead = lambda z, rr, out=0: [(R(z) + out + rr * math.cos(a), z + rr * math.sin(a)) for a in [i / 20 * math.tau for i in range(20)]]
-    # window: a tapered rounded opening, cut straight through the front
-    wz0, wz1 = .25, 1.37; win = [(-.67, wz0), (.67, wz0), (.80, wz1), (-.80, wz1)]; sk = lambda x, z, d=0: (x, -math.sqrt(max((R(z) + d) ** 2 - x * x, 0)), z)
-    body = turn([(R(.1), .1), (R(1.48), 1.48), (R(1.48) - .05, 1.48), (R(.1) - .05, .1)], cr); cut = weld(shape([fillet(win, .17)], 3, 0, None)); cut.rotation_euler = (math.radians(90), 0, 0); cut.location = (0, -1.5, 0); bpy.context.view_layer.update()
-    half(body); carve(body, cut)
-    fr = fillet(win, .17, -.01, 14); dense = []
-    for a, c in zip(fr, fr[1:] + fr[:1]): n = max(1, int(math.dist(a, c) / .05)); dense += [(a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n) for k in range(n)]
-    cu = bpy.data.curves.new('f', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = .055; cu.bevel_resolution = 8; sp = cu.splines.new('POLY'); sp.points.add(len(dense) - 1); sp.use_cyclic_u = True
-    for q, (x, z) in zip(sp.points, dense): q.co = (*sk(x, z, .005), 1)
-    frame_ = mesh(cu, g, angle=60)
-    collar = half(turn([(R(1.45) + .012, 1.45), (R(1.48) + .035, 1.48), (R(1.70) + .035, 1.70), (R(1.73) + .01, 1.73), (R(1.7) - .05, 1.72), (R(1.48) - .05, 1.48)], cr))
-    foot = half(turn([(R(0) - .02, 0), (R(0) + .03, .03), (R(.12) + .035, .12), (R(.15) + .01, .155), (R(.1) - .06, .15), (R(0) - .06, .02)], g)); line = half(turn(bead(1.465, .035, .012), g)); rim = half(turn(bead(1.79, .078, .01), g)); rim_all = turn(bead(1.79, .078, .01), g)
-    ears = [ball(.13, (k * R(1.5) * .985, -.14, 1.53), g, (.55, 1, 1)) for k in (-1, 1)]
-    inside = turn([(R(.06) - .06, .06), (R(1.75) - .055, 1.75)], ink, False); c = box((6, 3, 8), (0, -1.5, 1), 0); carve(inside, c, True); floor = turn([(0, .06), (R(.06) - .05, .06)], ink, False)
-    lean = math.radians(60); arcp = lambda a, rr=1.04: (rr * math.cos(a), rr * .98 * math.sin(a) * math.sin(lean), 1.53 + rr * .98 * math.sin(a) * math.cos(lean)); span = lambda a0, a1, n: [arcp(math.radians(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
-    bail = rod(span(0, 180, 24), .05, g); grip = rod(span(56, 124, 12), .125, cr, taper=[.9] + [1.0] * 11 + [.9]); caps = [rod(span(a, a + 5, 2), .135, g) for a in (52, 123)]
-    # lid
-    lid = [turn([(0, 2.13), (.25, 2.115), (.5, 2.06), (.75, 1.97), (.93, 1.87), (1.0, 1.82), (.9, 1.8), (0, 1.9)], cr), turn(bead(1.83, .085, .035), g), turn([(0, 2.46), (.1, 2.445), (.17, 2.39), (.19, 2.32), (.16, 2.25), (.09, 2.2), (.1, 2.17), (.22, 2.14), (.24, 2.1), (0, 2.1)], g)]
-    # chain: two strands crossing, a lock where they meet
-    lnk = []
-    for side in (-1, 1):
-        path = [(side * (-125 + 250 * i / 400), 1.56 - 1.38 * i / 400) for i in range(401)]; P = [Vector(((R(z) + .06) * math.sin(math.radians(a)), -(R(z) + .06) * math.cos(math.radians(a)), z)) for a, z in path]; L = [0]
-        for a, c in zip(P, P[1:]): L.append(L[-1] + (c - a).length)
-        n = round(L[-1] / .205); 
-        for k in range(n + 1):
-            d = L[-1] * k / n; i = min(max(np.searchsorted(L, d), 1), 399); t = (P[i + 1] - P[i - 1]).normalized(); nr = Vector((P[i].x, P[i].y, 0)).normalized(); u = nr.cross(t).normalized(); nr = t.cross(u); a = math.radians(38 if k % 2 else -38); u2 = u * math.cos(a) + nr * math.sin(a); lw, ll = .078, .075
-            pts = [P[i] + t * (ll * s_ + lw * math.cos(q)) + u2 * lw * math.sin(q) for s_, q0 in ((1, -90), (-1, 90)) for q in [math.radians(q0 + 180 * j / 8) for j in range(9)]]
-            cu = bpy.data.curves.new('l', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = .036; cu.bevel_resolution = 5; sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1); sp.use_cyclic_u = True
-            for q, p_ in zip(sp.points, pts): q.co = (*p_, 1)
-            lnk.append(mesh(cu, g, angle=70))
-    lk = lock_parts(); e = group(lk, (90, 0, 0), (0, -1.16, .84), .40); chain = lnk + lk
-    front, back, tint = [body, frame_, collar, foot, line, rim] + ears, [inside, floor, rim_all, bail, grip] + caps, [collar, grip]
-    glass = [turn([(R(.15) - .03, .15), (R(1.42) - .03, 1.42)], pane(None, 0), False)]; half(glass[0]); f = glass[0].data.materials[0].node_tree.nodes['Fresnel']; f.inputs[0].default_value = 1.5
-    everything = front + back + lid + chain + glass; top = group([o for o in everything if o.parent is None] + [e], (-90 + 21, 0, 0))
-    s = bpy.context.scene; lo, hi = bounds(); w, h = (hi - lo) * 1.03; c = s.camera; c.location.x, c.location.y = (lo + hi) / 2; H = round(W * h / w / 2) * 2; c.data.ortho_scale = max(w, h); s.render.resolution_x, s.render.resolution_y = W, H; s.render.resolution_percentage = 200 if FINAL else 100
-    out = os.path.join(ROOT, 'assets/ui') if FINAL else '/tmp/sandbank-test/things'; os.makedirs(out, exist_ok=True)
-    def layer(show, hold=(), lit=(), opaque=False):
+    s = stage(W, W, 3, 64, env=.55, sun=1.5); HT, TILT = 1.55, 20; R = lambda z: .70 + .28 * z / HT; rr = .115; zr = HT
+    def matte(n, c, rough=.62): m = mat(n, c, rough, bump=.05, bump_scale=30); m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .22; return m
+    pla, cre = matte('plastic', '#dcdcdc'), matte('handle', '#FFEFD0')
+    def scallop(x, z):                                                         # the one bit of decoration: an embossed shell, 0..1
+        u, v = x / .36, (z - .70) / .36; r_ = np.hypot(u, v + .85); a = np.arctan2(u, v + .85); lim = 1.72 * (1 - .32 * (a / .9) ** 2) + .07 * np.abs(np.cos(a * 5.2)); st = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
+        fan = st((lim - r_) / .16) * st((.86 - np.abs(a)) / .12) * st((r_ - .12) / .1); foot = st((.30 - np.abs(u)) / .1) * st((.17 - np.abs(v + .80)) / .1); return np.maximum(fan * (.62 + .38 * np.abs(np.cos(a * 5.2)) ** .7), foot * .8)
+    def wall(a0, a1, rad, zs, emb=0, n=420):
+        a = np.linspace(a0, a1, n); A, Z = np.meshgrid(a, zs); Q = rad(Z); X = Q * np.sin(A); Q = Q + (emb * scallop(X, Z) if emb else 0); v = np.stack([Q * np.sin(A), -Q * np.cos(A), Z], -1).reshape(-1, 3); k = len(zs)
+        me = bpy.data.meshes.new('wall'); me.from_pydata(v.tolist(), [], [(i * n + q, i * n + q + 1, (i + 1) * n + q + 1, (i + 1) * n + q) for i in range(k - 1) for q in range(n - 1)]); o = bpy.data.objects.new('wall', me); bpy.context.collection.objects.link(o); return put(o, pla)
+    def ring(a0, a1, n=160): return rod([((R(zr) + .02) * math.sin(a), -(R(zr) + .02) * math.cos(a), zr) for a in np.linspace(a0, a1, n)], rr, pla)
+    edge = .09; outer = lambda z: R(z) - edge * (1 - np.sqrt(np.clip(1 - np.clip((edge - z) / edge, 0, 1) ** 2, 0, 1)))    # rounded foot
+    zs = np.concatenate([np.linspace(0, edge, 12), np.linspace(edge, HT, 170)[1:]]); hp = math.pi / 2
+    body = wall(-hp - .02, hp + .02, outer, zs, .05); inside = wall(hp, 3 * hp, lambda z: R(z) - .045, np.linspace(.05, HT, 60), 0, 200); floor = lathe([(1e-3, .05), (R(0) - .03, .05)], m=pla); under = lathe([(1e-3, .0), (R(0) - edge, .0)], m=pla)
+    rim, rim_all = ring(-hp - .02, hp + .02), ring(0, math.tau)
+    lean = math.radians(38); hr = R(zr) + rr + .05; arcp = lambda a: (hr * math.cos(a), hr * .95 * math.sin(a) * math.sin(lean), zr - .03 + hr * .95 * math.sin(a) * math.cos(lean))
+    handle = rod([arcp(math.radians(180 * i / 24)) for i in range(25)], .078, cre); lugs = [ball(.135, (k * (hr - .01), -.02, zr - .03), cre, (.62, 1, 1)) for k in (-1, 1)]
+    lz = zr + rr; Rr = R(zr) + .02 + rr; lid = [turn_(pts, pla) for pts in ([(1e-3, lz + .05), (Rr - .30, lz + .05), (Rr - .25, lz + .035), (Rr - .2, lz + .035), (Rr - .15, lz + .075), (Rr - .03, lz + .075), (Rr + .03, lz + .05), (Rr + .05, lz), (Rr + .05, lz - .13), (Rr + .03, lz - .16), (Rr - .02, lz - .16), (1e-3, lz - .1)],)]
+    # chain: one fat strand hanging across, a plain padlock on it
+    sl, key_ = matte('slate', '#6a6480', .7), matte('keyhole', '#3a3350', .8); lnk = []
+    P = [Vector(((R(z) + .10) * math.sin(a), -(R(z) + .10) * math.cos(a), z)) for a, z in [(q, 1.18 - .42 * math.cos(q * .86) ** 2) for q in np.linspace(-1.95, 1.95, 401)]]; L = [0]
+    for a, c in zip(P, P[1:]): L.append(L[-1] + (c - a).length)
+    n = round(L[-1] / .27)
+    for k in range(n + 1):
+        i = min(max(int(np.searchsorted(L, L[-1] * k / n)), 1), 399); t = (P[i + 1] - P[i - 1]).normalized(); nr = Vector((P[i].x, P[i].y, 0)).normalized(); u = nr.cross(t).normalized(); nr = t.cross(u); q_ = math.radians(28 if k % 2 else -52); u2 = u * math.cos(q_) + nr * math.sin(q_); pts = [P[i] + t * (.09 * sg + .105 * math.cos(q)) + u2 * .105 * math.sin(q) for sg, q0 in ((1, -90), (-1, 90)) for q in [math.radians(q0 + 180 * w_ / 8) for w_ in range(9)]]
+        cu = bpy.data.curves.new('l', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = .05; cu.bevel_resolution = 5; sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1); sp.use_cyclic_u = True
+        for q, p_ in zip(sp.points, pts): q.co = (*p_, 1)
+        lnk.append(mesh(cu, sl, angle=70))
+    bd = [(-.36, -.30), (.36, -.30), (.36, .28), (-.36, .28)]; lk = [shape([fillet(bd, .12)], .26, .09, cre), rod([(-.2, .2, 0), (-.2, .42, 0), (-.13, .56, 0), (0, .61, 0), (.13, .56, 0), (.2, .42, 0), (.2, .2, 0)], .065, sl), shape([arc(.07, -60, 240, 20, 0, .05) + [(-.065, -.13), (.065, -.13)]], .04, .008, key_, .13)]
+    e = group(lk, (90, 0, 0), (0, -1.03, .47)); chain = lnk + lk
+    everything = [body, inside, floor, under, rim, rim_all, handle] + lugs + lid + chain; top = group([o for o in everything if o.parent is None] + [e], (-90 + TILT, 0, 0))
+    for o in lid + chain: o.hide_render = True
+    lo, hi = bounds(); lo[1] -= .03; w, h = (hi - lo) * 1.05; c = s.camera; c.location.x, c.location.y = (lo + hi) / 2; H = round(W * h / w / 2) * 2; c.data.ortho_scale = max(w, h); s.render.resolution_x, s.render.resolution_y = W, H; s.render.resolution_percentage = 200 if FINAL else 100
+    K = s.render.resolution_percentage / 100; out = os.path.join(ROOT, 'assets/ui') if FINAL else '/tmp/sandbank-test/things'; os.makedirs(out, exist_ok=True)
+    def layer(show, hold=(), lit=()):
         for o in everything: o.hide_render = o not in show and o not in hold and o not in lit; o.visible_camera = o in show or o in hold; o.is_holdout = o in hold
-        s.render.film_transparent = not opaque; bg = bpy.data.worlds[0]; t = time.time(); s.render.filepath = tmp = f'/tmp/sandbank-test/bucket.{os.getpid()}.png'; bpy.ops.render.render(write_still=True); im = Image.open(tmp).convert('RGBA'); os.remove(tmp); print(f'RENDERED layer in {time.time() - t:.0f}s', flush=True); return im
+        t = time.time(); s.render.filepath = tmp = f'/tmp/sandbank-test/bucket.{os.getpid()}.png'; bpy.ops.render.render(write_still=True); im = Image.open(tmp).convert('RGBA'); os.remove(tmp); print(f'RENDERED layer in {time.time() - t:.0f}s', flush=True); return im
+    def values(vals, hold=()):
+        """Plain numbers instead of light: how see-through, how strongly coloured."""
+        keep = {o: o.data.materials[0] for o in vals}; vt = s.view_settings.view_transform; s.view_settings.view_transform = 'Raw'; sm = s.cycles.samples; s.cycles.samples = 16
+        for o, (a, b) in vals.items():
+            m = bpy.data.materials.new('v'); m.use_nodes = True; n_, l_ = m.node_tree.nodes, m.node_tree.links; em, lw, mr = n_.new('ShaderNodeEmission'), n_.new('ShaderNodeLayerWeight'), n_.new('ShaderNodeMapRange'); lw.inputs[0].default_value = .5; mr.inputs[3].default_value = a; mr.inputs[4].default_value = b; mr.interpolation_type = 'SMOOTHSTEP'
+            l_.new(lw.outputs[1], mr.inputs[0]); l_.new(mr.outputs[0], em.inputs[0]); l_.new(em.outputs[0], n_['Material Output'].inputs[0]); o.data.materials[0] = m
+        im = layer(list(vals), hold); s.view_settings.view_transform = vt; s.cycles.samples = sm
+        for o, m in keep.items(): o.data.materials[0] = m
+        a = np.asarray(im, float) / 255; return a[..., 0] * a[..., 3]
+    def grey(im, top=None, lift=1.0):
+        a = np.asarray(im, float); l_ = a[..., :3].mean(-1); top = top or np.percentile(l_[a[..., 3] > 200], 90); l_ = 255 * np.clip(l_ / top, 0, 1) ** lift; return Image.fromarray(np.dstack([l_, l_, l_, a[..., 3]]).round().astype(np.uint8), 'RGBA'), top
+    def times(im, a): q = np.asarray(im, float).copy(); q[..., 3] = 255 * a; return Image.fromarray(q.round().astype(np.uint8), 'RGBA')
     def save(im, n): im = im.resize((W, H), Image.LANCZOS) if im.size != (W, H) else im; im.save(f'{out}/{n}' + ('.webp' if FINAL else '.png'), **(dict(quality=92, method=6) if FINAL else {})); return im
-    K = s.render.resolution_percentage / 100; soft = lambda a, k: a.filter(ImageFilter.GaussianBlur(k * K)); dark = lambda a, v: (lambda b: (b.putalpha(a.point(lambda q: int(q * v))), b)[1])(Image.new('RGBA', a.size, (26, 16, 30, 0)))
-    F = layer(front, lit=back); B = layer(back, lit=[body])
-    if os.environ.get('DBG'): F.save('/tmp/sandbank-test/things/dF.png'); B.save('/tmp/sandbank-test/things/dB.png')
-    # the hole in the front = the window; it gets a soft inner shadow and real reflections
-    A = F.getchannel('A'); seed = A.point(lambda q: 255 if q > 127 else 0); cx, cy = [int(q) for q in ((0 - c.location.x) / c.data.ortho_scale * max(W, H) * K + W * K / 2, A.height * .68)]; ImageDraw.floodfill(seed, (cx, cy), 128); hole = seed.point(lambda q: 255 if q == 128 else 0); x0, y0, x1, y1 = hole.getbbox()
-    inner = ImageChops.multiply(ImageChops.offset(soft(ImageChops.invert(hole), 9), int(5 * K), int(8 * K)), soft(hole, 1)); G = layer(glass, hold=front, opaque=True); g3 = G.convert('RGB'); ga = ImageChops.multiply(ImageChops.lighter(ImageChops.lighter(*g3.split()[:2]), g3.split()[2]), soft(hole, .7)).point(lambda q: int(min(255, q * 1.0)))
-    ga = Image.fromarray((np.clip((lambda q: q - np.median(q[np.asarray(hole) > 0]) * 1.1)(np.asarray(ga, float)), 0, None) * 1.3).clip(0, 200).astype(np.uint8)); gl = Image.new('L', A.size, 0); dr = ImageDraw.Draw(gl); ww, hh = x1 - x0, y1 - y0
-    for a, b_, v in ((.10, .25, 105), (.30, .35, 80)): dr.polygon([(x0 + ww * (a + .20), y0), (x0 + ww * (b_ + .20), y0), (x0 + ww * b_, y1), (x0 + ww * a, y1)], fill=v)
-    fade = Image.linear_gradient('L').resize((A.width, hh)).transpose(Image.FLIP_TOP_BOTTOM); fd = Image.new('L', A.size, 0); fd.paste(fade, (0, y0)); gl = ImageChops.multiply(ImageChops.multiply(soft(gl, .8), fd), soft(hole, .7))
-    shine = Image.new('RGBA', A.size, (255, 250, 238, 0)); shine.putalpha(ImageChops.screen(ga, gl)); F = Image.alpha_composite(Image.alpha_composite(dark(inner, .6), shine), F)
-    halo = soft(ImageChops.lighter(A, ImageChops.lighter(hole, B.getchannel('A'))), 2.2).point(lambda q: min(255, int(q * 1.7))); B = Image.alpha_composite(dark(halo, .5), B)
-    for o in tint: o.data.materials[0] = white
-    rest = [o for o in front + back if o not in tint]; T = layer(tint, hold=rest); wet = mat('wet', '#000000', .22, coat=1)
-    for o in tint: o.data.materials[0] = wet
-    gs = np.asarray(soft(layer(tint, hold=rest).convert('L'), .6), float); ta = np.asarray(T, float); l_ = ta[..., :3].mean(-1); ok = ta[..., 3] > 200; l_ = 255 * np.clip(l_ / np.percentile(l_[ok], 70), 0, 1) ** 1.25
-    gs = np.clip((gs - np.percentile(gs[ok], 60)) / 90, 0, 1); T = Image.fromarray(np.dstack([l_, l_, l_, ta[..., 3] * (1 - .6 * gs)]).round().astype(np.uint8), 'RGBA')
-    for o in tint: o.data.materials[0] = cr
-    Ld = layer(lid, lit=front + [inside, floor]); C_ = layer(chain, hold=[body, collar, foot, rim, rim_all, inside, line]); ca = C_.getchannel('A'); C_ = Image.alpha_composite(dark(ImageChops.multiply(ImageChops.offset(soft(ca, 4), int(3 * K), int(6 * K)), ImageChops.lighter(A, hole)), .6), C_)
-    for n, im in (('bucket', F), ('bucket-back', B), ('bucket-tint', T), ('bucket-lid', Ld), ('bucket-chain', C_)): save(im, n)
-    px = lambda v: ((v.x - c.location.x) / c.data.ortho_scale * max(W, H) + W / 2, H / 2 - (v.y - c.location.y) / c.data.ortho_scale * max(W, H)); ml, mr = [px(top.matrix_world @ Vector((k * (R(HT) - .07), 0, 1.79))) for k in (-1, 1)]
-    json.dump(dict(w=W, h=H, window=[round(q / K) for q in (x0, y0, x1 - x0, y1 - y0)], mouth=[round(ml[0]), round(ml[1]), round(mr[0] - ml[0])]), open(f'{out}/bucket.json', 'w')); print('RENDERED', open(f'{out}/bucket.json').read(), flush=True)
+    def halo(im, k, v): a = im.getchannel('A').filter(ImageFilter.GaussianBlur(k * K)).point(lambda q: min(255, int(q * 1.6 * v))); b = Image.new('RGBA', im.size, (40, 28, 46, 0)); b.putalpha(a); return Image.alpha_composite(b, im)
+    F, top_ = grey(layer([body, rim, under], lit=[inside, floor, rim_all, handle] + lugs)); F = times(F, values({body: (.50, .92), rim: (1, 1), under: (.95, .95)})); F = Image.alpha_composite(F, layer(lugs, lit=[body, rim]))
+    B, _ = grey(layer([inside, floor, rim_all], lit=[body, handle]), top_, .8); B = halo(Image.alpha_composite(B, layer([handle], hold=[rim_all, inside], lit=lugs)), 2, .35)
+    T = values({body: (.72, .86), rim: (1, 1), under: (.86, .86), inside: (.72, .72), floor: (.72, .72), rim_all: (1, 1)}, hold=lugs); T = times(Image.new('RGBA', F.size, (255, 255, 255, 255)), T)
+    Ld, _ = grey(layer(lid, lit=[body, rim])); C_ = halo(layer(chain, hold=[body, rim, rim_all, inside]), 2.5, .4)
+    for n, im in (('bucket', F), ('bucket-back', B), ('bucket-tint', T), ('bucket-lid', halo(Ld, 2, .3)), ('bucket-chain', C_)): save(im, n)
+    px = lambda *v: (lambda q: (round((q.x - c.location.x) / c.data.ortho_scale * max(W, H) + W / 2), round(H / 2 - (q.y - c.location.y) / c.data.ortho_scale * max(W, H))))(top.matrix_world @ Vector(v))
+    bow = lambda z, r_, d=1: [px(r_ * math.sin(a), -r_ * math.cos(a), z) for a in np.linspace(-hp, hp, 13)[::d]]; poly = bow(.06, R(.06) - .03) + bow(HT - .06, R(HT) - .03, -1); xs, ys = zip(*poly); ml, mr_ = px(-(R(zr) + .02 - rr), 0, zr + .05), px(R(zr) + .02 - rr, 0, zr + .05)
+    json.dump(dict(v=2, w=W, h=H, window=[min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)], mouth=[ml[0], ml[1], mr_[0] - ml[0]], poly=poly), open(f'{out}/bucket.json', 'w')); print('RENDERED', open(f'{out}/bucket.json').read(), flush=True)
+
+def turn_(pts, m, angle=35):
+    o = weld(lathe(pts, seg=192)); put(o, m); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle)); return o
 
 # ---------------------------------------------------------------- the sign
 def glyphs(word, H, x0=0, y0=0, gap=0):
@@ -473,7 +464,7 @@ def icon():
         im = im.convert('RGB'); save(im.resize((180, 180), Image.LANCZOS), 'icon-180'); k = Image.new('L', (2048, 2048), 0); ImageDraw.Draw(k).rounded_rectangle((0, 0, 2047, 2047), 460, fill=255)
         im = im.convert('RGBA'); im.putalpha(k.resize(im.size, Image.LANCZOS)); save(im.resize((192, 192), Image.LANCZOS), 'icon-192'); return im
     shot('app/icon-512.png', (512, 512), 0, 0, False, post=every)
-    s.camera.data.ortho_scale = 4.75; shot('app/mask-512.png', (512, 512), 0, 0, False, post=lambda im: im.convert('RGB'))
+    s.camera.data.ortho_scale = 5.3; s.camera.location.x, s.camera.location.y = .09, .1; shot('app/mask-512.png', (512, 512), 0, 0, False, post=lambda im: im.convert('RGB'))
 
 ITEMS = {'coin': coin, 'pearl': pearl, 'bar': bar, 'key': key, 'shell': shell, 'gem': gem, 'tool-pinch': tool_pinch, 'tool-tilt': tool_tilt, 'tool-swap': tool_swap, 'star-on': lambda: star(True), 'star-off': lambda: star(False),
          'medal-open': lambda: medal('open'), 'medal-done': lambda: medal('done'), 'medal-locked': lambda: medal('locked'), 'lock': lock, 'bucket': bucket, 'logo': logo, 'icon': icon}

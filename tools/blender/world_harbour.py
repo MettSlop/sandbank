@@ -651,7 +651,7 @@ def grade(path):
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); xx /= w; yy /= h
     fxq, fy = np.meshgrid(np.fft.rfftfreq(2 * w), np.fft.fftfreq(2 * h)); ff = fxq ** 2 + fy ** 2; hot = np.minimum(np.maximum(c - 1.15, 0), 60); bloom = np.zeros_like(c); K = sum(wt * np.exp(-2 * (math.pi * s * w) ** 2 * ff) for s, wt in ((.0022, .30), (.008, .22), (.028, .16), (.085, .10)))
     for i in range(3): bloom[..., i] = np.fft.irfft2(np.fft.rfft2(hot[..., i], (2 * h, 2 * w)) * K, (2 * h, 2 * w))[:h, :w]
-    c = np.minimum(c, 14) + np.maximum(bloom, 0) * np.array([1.0, .86, .78], np.float32)
+    c = np.minimum(c, 14) + np.maximum(bloom, 0) * np.array([1.0, .80, .64], np.float32)
     l = (c @ np.array([.2126, .7152, .0722], np.float32))[..., None]; c = np.maximum(l + (c - l) * 1.20, 0)                       # AgX takes colour away, give some back
     c *= np.array([1.02, .985, 1.02], np.float32); r = np.hypot((xx - .5) * .9, yy - .5); c *= (1 - .38 * ss(.38, .80, r))[..., None]; c *= 1 + np.random.default_rng(1).normal(0, .010, (h, w, 1)).astype(np.float32)   # a breath of grain keeps the sky from banding
     o = np.concatenate([c, np.ones((h, w, 1), np.float32)], -1)[::-1]; q = bpy.data.images.new('o', w, h, float_buffer=True); q.colorspace_settings.name = 'Linear Rec.709'; q.pixels.foreach_set(o.astype(np.float32).ravel()); s = bpy.context.scene
@@ -666,14 +666,14 @@ def main():
     materials(); camera((0, 0, EYE), (0, 10, EYE), 40, fstop=1.6, focus=10.5).data.shift_y = HOR - .5
     sky('#4A66B0', '#EFA0A4', '#3f4466', .62); sky_plane(); water(); quay(); land(); L = town(); top = lighthouse(); s1 = big_boat(); s2 = small_boat(); lan, lamp = props(s1, s2)
     g = MB()
-    for x, y, d, a in ((.335, .155, 56, 1.1), (.372, .172, 66, 1.9), (.455, .052, 75, 1.3), (.17, .29, 50, 1.2), (.83, .245, 60, 2.0), (.875, .27, 70, 1.2)): flying(g, (fx(x, d), d, EYE + (HOR - y) * d / F), 1.5, a + R.uniform(-.2, .2), R.uniform(.5, 1.3))
+    for x, y, d, a in ((.335, .155, 56, 1.1), (.372, .172, 66, 1.9), (.455, .052, 75, 1.3), (.285, .262, 62, 1.2), (.83, .245, 60, 2.0), (.875, .27, 70, 1.2)): flying(g, (fx(x, d), d, EYE + (HOR - y) * d / F), 1.5, a + R.uniform(-.2, .2), R.uniform(.5, 1.3))
     g.build('gulls')
     # last sun from behind the houses, lamps with real pools of light
     light('SUN', (-60, 120, 16), (0, 0, 0), 2.1, '#FF8A62', math.radians(5)); light('AREA', (3, -7, 9), (0, 14, 0), 420, '#B9A4FF', 9)
     light('POINT', lamp, energy=540, color='#FFA24A', size=.12); light('POINT', lan, energy=60, color='#FF9A40', size=.05)
     for p in L: light('POINT', p, energy=130, color='#FFA550', size=.12)
     for o in bpy.data.objects:
-        if o.type == 'LIGHT': o.visible_camera = False
+        if o.type == 'LIGHT': o.visible_camera = o.visible_transmission = False
     beam(top, V((-1, -.42, .035)), 46, .5, 4.6, .55); beam(top, V((1, .42, -.01)), 46, .5, 4.6, .4)
     haze()
     s.cycles.sample_clamp_indirect = 6; s.cycles.max_bounces = 6; s.cycles.adaptive_threshold = .02 if FINAL else .05

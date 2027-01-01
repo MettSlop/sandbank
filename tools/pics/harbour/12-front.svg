@@ -69,10 +69,10 @@
 </g>
 <path d="M36 78C44 82 54 78 60 71C66 78 76 82 84 78" fill="none" stroke="#1c5aa8" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
 <ellipse cx="49" cy="55" rx="4.6" ry="4.6" fill="#ffffff"/>
-<ellipse cx="49.6" cy="55.6" rx="2.5" ry="2.5" fill="#6c3596"/>
+<ellipse cx="49.6" cy="55.6" rx="2.5" ry="2.5" fill="#1c5aa8"/>
 <path d="M54.5 50.5L43 48.5" fill="none" stroke="#3f8ef0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
 <ellipse cx="71" cy="55" rx="4.6" ry="4.6" fill="#ffffff"/>
-<ellipse cx="70.4" cy="55.6" rx="2.5" ry="2.5" fill="#6c3596"/>
+<ellipse cx="70.4" cy="55.6" rx="2.5" ry="2.5" fill="#1c5aa8"/>
 <path d="M65.5 50.5L77 48.5" fill="none" stroke="#1c5aa8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M53.6 61a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0 -12.8 0Z" fill="#ee4a6b"/>
 <clipPath id="c6"><path d="M53.6 61a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0 -12.8 0Z"/></clipPath><g clip-path="url(#c6)">
@@ -83,11 +83,11 @@
 </g>
 <ellipse cx="42" cy="64" rx="3.4" ry="3.4" fill="#ee4a6b"/>
 <ellipse cx="78" cy="64" rx="3.2" ry="3.2" fill="#b3274a"/>
-<path d="M69 80L84 86" fill="none" stroke="#6c3596" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M80 80H95V90C95 95 80 95 80 90Z" fill="#a95fd8"/>
+<path d="M69 80L84 86" fill="none" stroke="#b3274a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M80 80H95V90C95 95 80 95 80 90Z" fill="#ee4a6b"/>
 <clipPath id="c8"><path d="M80 80H95V90C95 95 80 95 80 90Z"/></clipPath><g clip-path="url(#c8)">
-<path d="M89 78h10v20h-10Z" fill="#6c3596"/>
-<path d="M80 80h20v2.6h-20Z" fill="#dbadf8"/>
+<path d="M89 78h10v20h-10Z" fill="#b3274a"/>
+<path d="M80 80h20v2.6h-20Z" fill="#ff93a6"/>
 </g>
 <path d="M106 24a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="#f3eaf5"/>
 <clipPath id="c9"><path d="M106 24a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z"/></clipPath><g clip-path="url(#c9)">

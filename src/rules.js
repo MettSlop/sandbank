@@ -47,25 +47,28 @@ function queues(list, { docks, hide, chain }, rnd) {
   for (let n = 0, t = 0; n < chain && t < 60; t++) { const q = out[rnd() * docks | 0], i = rnd() * Math.min(q.length, 6) | 0, b = q[i]; if (b && !b.chained && (i || !n) && !out.some(o => [i - 1, i, i + 1].some(j => o[j]?.chained))) { b.chained = 1 + (rnd() * 2.4 | 0); b.hidden = false; n++; } }
   return out;
 }
-// How much sand has to wait, at worst, if you play sensibly but can't see what's behind? (of ROOM)
-function mess(layers, docks, rnd) {
-  const dig = new Dig(layers, rnd), room = ROOM / Q / Q, q = docks.map(d => d.map(b => ({ ...b }))), wait = new Int32Array(8); let peak = 0, sum = 0;
-  const done = b => { for (const d of q) { if (d[0] === b) d.shift(); else if (d[0]?.chained) d[0].chained--; } };
-  for (let guard = 0; guard < 4000; guard++) {
-    for (let go = true; go;) { go = false; for (const d of q) { const b = d[0]; if (!b || b.chained || !wait[b.color]) continue; const n = Math.min(wait[b.color], b.need); wait[b.color] -= n; sum -= n; b.need -= n; if (!b.need) { done(b); go = true; } } }
-    const up = q.map(d => d[0]).filter(Boolean); if (!up.length) return peak / room; if (up.every(b => b.chained)) up.sort((a, b) => a.chained - b.chained)[0].chained = 0;
-    const can = up.filter(b => !b.chained && dig.seen[b.color]).sort((a, b) => a.need - b.need)[0];
-    if (can) { can.need -= dig.take(can.color, can.need); if (!can.need) done(can); continue; }
-    let best = 0, soon = 1e9; for (let k = 1; k < 7; k++) { if (!dig.seen[k]) continue; const big = dig.seen[k] / M * 40; let s = 60 - big; for (const d of q) d.forEach((b, i) => { if (b.color === k && !b.hidden) s = Math.min(s, i * 10 - big); }); if (s < soon) { soon = s; best = k; } }
-    if (!best) return 9; const n = dig.take(best, M * .027); wait[best] += n; sum += n; peak = Math.max(peak, sum);
+// How full the counter gets at worst (1 = lost). plan: rubs just what fits and digs towards what comes next. Otherwise: rubs any colour with a bucket, always a bit too long, and digs anywhere when there is none.
+function mess(layers, docks, rnd, plan) {
+  const dig = new Dig(layers, rnd), room = ROOM / Q / Q, q = docks.map(d => d.map(b => ({ ...b }))), wait = new Int32Array(8); let peak = 0, last = 0;
+  const done = b => { for (const d of q) if (d[0] === b) d.shift(); for (const d of q) if (d[0]?.chained) d[0].chained--; };
+  const rub = (k, n) => { wait[k] += dig.take(k, n); for (let go = true; go;) { go = false; for (const d of q) { const b = d[0]; if (!b || b.chained || !wait[b.color]) continue; const n = Math.min(wait[b.color], b.need); wait[b.color] -= n; b.need -= n; if (!b.need) { done(b); go = true; } } } let sum = 0; for (let k = 1; k < 7; k++) sum += wait[k]; peak = Math.max(peak, sum); };
+  for (let guard = 0; guard < 4000 && dig.left; guard++) {
+    const up = q.map(d => d[0]).filter(Boolean); if (up.length && up.every(b => b.chained)) { up.sort((a, b) => a.chained - b.chained)[0].chained = 0; rub(up[0].color, 0); continue; }
+    const can = up.filter(b => !b.chained && dig.seen[b.color]);
+    if (can.length) { const b = plan ? can.sort((a, b) => a.need - b.need)[0] : can.find(b => b.color === last) || can[rnd() * can.length | 0]; last = b.color; rub(b.color, plan ? b.need : b.need + M * (.03 + rnd() * .05)); continue; }
+    let best = 0, soon = 1e9; for (let k = 1; k < 7; k++) { if (!dig.seen[k]) continue; const big = dig.seen[k] / M * 40; let s = plan ? 60 - big : rnd(); if (plan) for (const d of q) d.forEach((b, i) => { if (b.color === k && !b.hidden) s = Math.min(s, i * 10 - big); }); if (s < soon) { soon = s; best = k; } }
+    if (!best) break; rub(best, M * (plan ? .027 : .04));
   }
-  return 9;
+  return peak / room;
 }
-// The queues whose mess comes closest to what the level asks for, with the real numbers of grains.
-// o: { docks, size (a bucket, in % of a full picture), mess, hide, chain }
+// Queues that suit the level, with the real numbers of grains.
+// o: { docks, size (a bucket, in % of a full picture), mess, hide, chain }. mess: how full the counter gets for somebody who just rubs along; a player who looks ahead stays far below.
 export function deal(layers, o, seed) {
-  const L = layers.map(coarse), want = o.mess ?? .2, real = new Int32Array(8); let best = null; o = { docks: 3, hide: 0, chain: 0, size: 8, ...o }; for (const l of layers) for (let i = 0; i < P; i++) real[SAND[l[i]]]++;
-  for (let t = 0; t < 7; t++) { const rnd = random(seed * 31 + t * 977), docks = queues(buckets(L, M * o.size / 100, want ? (.1 + want) * (1 - t * .09) : 0, rnd), o, rnd), m = mess(L, docks, rnd), off = m > .8 ? m * 9 : Math.abs(m - want); if (!best || off < best.off) best = { off, docks, mess: m }; if (off < .06) break; }
+  const L = layers.map(coarse), want = o.mess ?? .5, real = new Int32Array(8); let best = null; o = { docks: 3, hide: 0, chain: 0, size: 8, ...o }; for (const l of layers) for (let i = 0; i < P; i++) real[SAND[l[i]]]++;
+  for (let t = 0; t < 24; t++) {
+    const rnd = random(seed * 31 + t * 977), docks = queues(buckets(L, M * o.size / 100, t % 4 * .12 + want * .2, rnd), o, rnd); let naive = 0; for (let n = 0; n < 4; n++) naive += mess(L, docks, rnd, false) / 4;
+    const smart = mess(L, docks, rnd, true), off = Math.abs(naive - want) + Math.max(0, smart - .6) * 9; if (!best || off < best.off) best = { off, docks, mess: naive, smart }; if (off < .03) break;
+  }
   for (let k = 1; k < 7; k++) { // dots to grains, to the last one
     const mine = best.docks.flat().filter(b => b.color === k); let left = real[k]; if (!left) { best.docks = best.docks.map(d => d.filter(b => b.color !== k)); continue; }
     if (!mine.length) { const b = { color: k, need: 0, have: 0, chained: 0, hidden: false }, d = best.docks.reduce((a, d) => d.length < a.length ? d : a); d.splice(d.length >> 1, 0, b); mine.push(b); }
@@ -93,10 +96,10 @@ export class Game {
     this.level = level; this.seed = seed; this.pics = pics; this.rnd = random(seed * 7919 + 17); this.rules = { docks: 3, size: 8, mess: .2, hide: 0, chain: 0, ...level.deal };
     this.names = level.endless ? this.shuffle(Object.keys(pics).length ? Object.keys(pics) : ['a', 'b', 'c', 'd']) : level.pics; this.hung = 0;
     const layers = (level.endless ? [0, 1] : this.names).map(() => this.picture()), sim = this.sim = new Sim({ gravity: WORLDS[level.world].gravity, seed: seed + 1, layers, docks: this.rules.docks });
-    if (level.mask) sim.walls(brass(level.mask)); if (level.endless) sim.tidy = false;
+    if (level.mask) sim.walls(brass(level.mask));
     if (level.wet) { const top = PH * (1 - level.wet); for (let y = 0; y < PH; y++) for (let x = 0; x < GW; x++) if (sim.pc[y * GW + x] && y > top + (Math.sin(x / 11 / Z + seed) * 4 + Math.sin(x / 5 / Z) * 1.5) * Z) sim.pw[y * GW + x] = 1; } // the tide has been in
     this.things = []; for (const t of level.things || []) this.bury(...(Array.isArray(t) ? t : [t]));
-    const plan = deal(layers, this.rules, level.seed ?? (level.endless ? seed : level.n * 7 + level.world * 100)); this.plan = plan.mess;
+    const plan = deal(layers, this.rules, level.seed ?? (level.endless ? seed : level.n * 7 + level.world * 100)); this.plan = plan;
     this.docks = plan.docks.map(q => ({ color: 0, need: 0, have: 0, chained: 0, hidden: false, away: 0, queue: q })); for (const d of this.docks) this.next(d);
     this.total = this.left = sim.picLeft; this.score = 0; this.full = 0; this.streak = 0; this.lastFull = -999; this.used = { pinch: 0, tilt: 0, swap: 0 }; this.found = 0;
     this.charge = { pinch: 0, tilt: .5, swap: 1, ...level.charge }; this.fill = 0; this.peak = 0; this.danger = 0; this.over = 0; this.state = 'play'; this.stars = 0; this.rescued = false; this.par = level.par || [.5, .8];
@@ -137,7 +140,7 @@ export class Game {
   // ---- what the player does ----
   // The colour you'd rub at x,y: the picture, or on the counter the sand lying there.
   colorAt(x, y) { x |= 0; y |= 0; if (x < 0 || x >= GW || y < 0 || y >= GH) return 0; const k = this.sim.c[y * GW + x]; return y < PH ? this.sim.pc[y * GW + x] : k < 7 ? k : 0; }
-  rub(x0, y0, x1, y1, color) { return this.state === 'play' ? this.sim.rub(x0, y0, x1, y1, color) : 0; }
+  rub(x0, y0, x1, y1) { return this.state === 'play' ? this.sim.rub(x0, y0, x1, y1) : 0; }
   use(tool, x, y) {
     if (this.state !== 'play' || !(this.charge[tool] >= 1)) return false; const sim = this.sim;
     if (tool === 'pinch') { if (!sim.pinch(x, y)) { sim.emit({ t: 'nope', x, y }); return false; } }
@@ -167,7 +170,7 @@ export class Game {
   // Endless: as soon as only one picture is left, another one is hung behind it, with its own buckets.
   more() {
     const sim = this.sim; if (sim.count.filter(n => n.some(Boolean)).length > 1) return; const n = this.hung, pic = this.picture();
-    const o = { ...this.rules, size: Math.max(5, this.rules.size - n * .2), mess: Math.min(.65, .15 + n * .06), hide: Math.min(.6, n * .07), chain: n > 4 ? 1 + n % 3 : 0 }, plan = deal([pic], o, this.seed + n), was = sim.picLeft; sim.lay(pic);
+    const o = { ...this.rules, size: Math.max(5, this.rules.size - n * .2), mess: Math.min(.9, .2 + n * .05), hide: Math.min(.6, n * .07), chain: n > 4 ? 1 + n % 3 : 0 }, plan = deal([pic], o, this.seed + n), was = sim.picLeft; sim.lay(pic);
     const add = sim.picLeft - was; this.total += add; this.left += add; this.docks.forEach((d, i) => { d.queue.push(...plan.docks[i]); if (!d.color && !d.away) this.next(d); }); if (n % 2) this.bury(['coin', 'pearl', 'gem', 'shell', 'key'][n % 5], sim.layers.length - 1); this.route();
   }
 }

@@ -117,11 +117,11 @@ def bolts(spots, r, m, rnd=random.Random(4)):
     copies(lambda: turn(0, 0, [(r * 1.5, -2), (r * 1.45, r * .22, .8), (r * .9, r * .24)], m, 32), [(x, y, h, 0, 1) for x, y, h in spots])
     copies(lambda: plate(hexa, 0, r * .85, r * .16, m, 30), [(x, y, h, rnd.random() * 6, 1) for x, y, h in spots])
 
-def rope(path, r, m, pitch=3.4, strands=3):
+def rope(path, r, m, pitch=2.1, strands=3):
     """Real twisted rope along 3D points (x, y, h)."""
     p = [Vector(q) for q in path]; d = [0]
     for a, b in zip(p, p[1:]): d.append(d[-1] + (b - a).length)
-    n = max(8, int(d[-1] / (r * .32))); pts = []; j = 0
+    n = max(8, int(d[-1] / (r * .22))); pts = []; j = 0
     for i in range(n + 1):
         s = d[-1] * i / n
         while j < len(d) - 2 and d[j+1] < s: j += 1
@@ -403,8 +403,9 @@ def moon():
         both(lambda X, s: bar(min(X(3.5), X(41)), y - 11, max(X(3.5), X(41)), y + 11, 10, 47, 3, ti, 4)); bolts([(x, y, 46) for x in (22.5, W - 22.5)], 4.6, ti)
     for y in (58, 1652): both(lambda X, s: bar(min(X(3.5), X(42)), y - 9, max(X(3.5), X(42)), y + 9, 10, 48, 3, ti, 4)); rivets([(X(x), y, 48) for X in (lambda x: x, lambda x: W - x) for x in (13, 32)], 2.6, ti)
     rivets([(x, 17, 91) for x in np.linspace(70, W - 70, 9)], 3, ti, .3)
-    hatch(M, glow('#ff6a20', 1.1, (1764, 1792)), slope=14)
+    hatch(M, glow('#ff5a14', .75, (1768, 1797)), slope=14)
     turn(620, 1722, [(46, 90), (46, 114, 3), (38, 118, 3), (36, 108)], ti, 96); turn(620, 1722, [(37, 108), (1, 108)], dk, 64, cap=True)
+    both(lambda X, s: [bar(min(X(a), X(a + 2.5)), 1689, max(X(a), X(a + 2.5)), 1758, 90, 102.4, .1, dk) for a in (492, 548)]); bolts([(x, y, 102) for x in (436, W - 436) for y in (1701, 1749)] + [(x, 1725, 102) for x in (520, W - 520)], 4.4, ti)
     for k in range(3):                                                                      # three-armed airlock handle
         a = k / 3 * math.tau - math.pi / 2; c, q = math.cos(a), math.sin(a); o = [(-5, -4.5), (31, -6.5), (35, 0), (31, 6.5), (-5, 4.5)]; plate([(620 + x * c - y * q, 1722 + x * q + y * c) for x, y in o], 108, 124, 3, cer)
     turn(620, 1722, [(13, 108), (13, 128, 3), (8, 131, 2), (7, 127), (1, 127)], org, 48, cap=True)

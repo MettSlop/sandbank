@@ -34,23 +34,31 @@ async function start(i, w = 0) {
 function leave(screen) { went++; paused = true; game = null; lift(); disarm(); fx.clear(); ui.show(screen); }
 
 // ---- rubbing ----
-// Every finger rubs for itself, and keeps to the colour it started on.
-const fingers = new Map();
+// Every finger takes all the sand it touches, along the exact path it went. It may start anywhere on the vault, or slide in from outside.
+const fingers = new Map(), stage = $('#stage'); stage.style.touchAction = 'none'; // or the browser takes the swipe for scrolling
 const spot = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * GW, y: (e.clientY - r.top) / r.height * GH }; };
-// The colour under the finger, or the nearest one if it just missed.
+// The colour here, or the nearest one (for Pinch's claw).
 function pick(x, y) { for (const d of [0, 6, 12, 20]) for (let a = 0; a < (d ? 8 : 1); a++) { const c = game.colorAt(Math.round(x + Math.cos(a * .785) * d), Math.round(y + Math.sin(a * .785) * d)); if (c) return c; } return 0; }
-canvas.addEventListener('pointerdown', e => {
+stage.addEventListener('pointerdown', e => {
   if (!game || paused || game.state !== 'play') return; e.preventDefault(); const p = spot(e); if (arming) return aim(p, e);
-  canvas.setPointerCapture?.(e.pointerId); const f = { ...p, px: p.x, py: p.y, color: pick(p.x, p.y), down: true }; fingers.set(e.pointerId, f); brush = f;
+  try { stage.setPointerCapture(e.pointerId); } catch {} const f = { ...p, px: p.x, py: p.y, path: [], down: true }; fingers.set(e.pointerId, f); brush = f;
 });
-canvas.addEventListener('pointermove', e => {
-  const f = fingers.get(e.pointerId), p = spot(e); if (f) { Object.assign(f, p); if (!f.color) f.color = pick(p.x, p.y); brush = f; } else if (e.pointerType === 'mouse' && game && !paused) brush = { ...p, color: p.y < PH ? pick(p.x, p.y) : 0, down: false };
+stage.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId);
+  if (f) { const all = e.getCoalescedEvents?.() || []; for (const q of all.length ? all : [e]) f.path.push(spot(q)); Object.assign(f, f.path.at(-1)); brush = f; }
+  else if (e.pointerType === 'mouse' && game && !paused) brush = { ...spot(e), down: false };
 });
-const up = e => { const f = fingers.get(e.pointerId); if (!f) return; fingers.delete(e.pointerId); if (brush === f) brush = null; };
-addEventListener('pointerup', up); addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', e => { if (!fingers.has(e.pointerId)) brush = null; });
+const up = e => { const f = fingers.get(e.pointerId); if (!f) return; f.gone = true; if (brush === f) brush = null; };
+addEventListener('pointerup', up); addEventListener('pointercancel', up); stage.addEventListener('pointerleave', e => { if (!fingers.has(e.pointerId)) brush = null; });
 function lift() { fingers.clear(); brush = null; }
 // Once per tick, so it takes the same amount on every phone. Holding still keeps nibbling.
-function rub() { for (const f of fingers.values()) { if (f.color) { const n = game.rub(f.px, f.py, f.x, f.y, f.color); if (n) shake = Math.max(shake, .16); } f.px = f.x; f.py = f.y; } }
+function rub() {
+  for (const [id, f] of fingers) {
+    let n = 0; const way = f.path.length ? f.path : [{ x: f.px, y: f.py }];
+    for (const q of way) { n += game.rub(f.px, f.py, q.x, q.y); f.px = q.x; f.py = q.y; }
+    f.path = []; if (n) shake = Math.max(shake, .12); if (f.gone) fingers.delete(id);
+  }
+}
 
 // ---- tools ----
 function arm(id) {
@@ -75,8 +83,8 @@ function events() {
   for (const e of game.sim.events.splice(0)) {
     const x = r.left + (e.x ?? GW / 2) * k, y = r.top + (e.y ?? GH) * k;
     if (e.t === 'rub') { if (Math.random() < .5) fx.spark(x + (Math.random() - .5) * 24 * k, y + (Math.random() - .5) * 24 * k, tones(e.color)[1 + (Math.random() * 2 | 0)], .25); }
-    else if (e.t === 'pour') { const m = ui.mouth?.(e.dock); if (m) fx.pour(x, r.bottom, m, tones(e.color), e.n); }
-    else if (e.t === 'full') { const m = ui.mouth?.(e.dock); if (m) { for (let i = 0; i < 22; i++) fx.spark(m.x + (Math.random() - .5) * m.w, m.y, tones(e.color)[2], .8); ui.float('Paid in', m.x, m.y - 14, tones(e.color)[2]); } crab.play('cheer'); }
+    else if (e.t === 'pour') { const m = ui.mouth?.(e.id ?? e.dock); if (m) fx.pour(x, r.bottom, m, tones(e.color), e.n); }
+    else if (e.t === 'full') { const m = ui.mouth?.(e.id ?? e.dock); if (m) { for (let i = 0; i < 22; i++) fx.spark(m.x + (Math.random() - .5) * m.w, m.y, tones(e.color)[2], .8); ui.float('Paid in', m.x, m.y - 14, tones(e.color)[2]); } crab.play('cheer'); }
     else if (e.t === 'shown') { crab.play('cheer'); }
     else if (e.t === 'got') { const i = (game.things || []).findIndex(g => g.type === e.type), el = document.querySelectorAll('#goals .thing')[i] ?? $('#goals'); fx.send(art[e.type], { x, y }, center(el), THINGS[e.type].w * k, () => el.animate?.([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 260 })); crab.play('cheer'); }
   }

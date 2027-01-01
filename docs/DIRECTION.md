@@ -4,10 +4,13 @@ Pinch, a crab, runs a savings bank on the beach where sand is money. Customers b
 You rub a picture away with your finger, the sand streams down the front of it and pours into beach buckets of the same colour.
 Behind it hides a second picture, and you rub that one away too. Free, no ads, no timers, no sound.
 
-**The puzzle:** 3-4 buckets stand ready, each with a queue behind it. A stroke takes only the colour it started on. Sand without
-a matching bucket waits on the counter at the vault's floor; when its bucket arrives it pours in. If the counter overflows, it's
-over. So: which colour now, which bucket will that bring, and is it worth digging through to what's behind?
-It should feel wonderful to wreck the picture, even if you never think about any of this.
+**The puzzle:** under the vault runs a conveyor belt with buckets on it. The finger takes every colour it touches. Sand lands on the counter
+at the vault's floor, and a bucket catches the sand of its colour that lies above it while it rolls past. Full buckets leave, new ones
+roll in, the others come round again. Whatever finds no bucket piles up, and if the counter overflows, it's over. So: what do I rub,
+where, and is its bucket coming? Swiping wildly feels wonderful, but from level 3 or so you have to watch the belt.
+It should be a real challenge: losing happens, and it's always clear why.
+
+Only the front picture can be rubbed. When about 90% of it is gone the rest crumbles by itself and the next picture lights up, whole.
 
 Everything is original: own name, characters, look, levels, jokes. Nothing borrowed from an existing game.
 
@@ -34,7 +37,7 @@ afar, thousands of tiny grains up close. Not gravel, not beads, no outlines. Fal
 
 ## Screen
 Portrait phone first (390x844), desktop too. Top: progress. Under it Pinch, sitting on the vault's top edge.
-Middle: the vault with the picture. Bottom: the buckets with the next ones behind them, and three free tools.
+Middle: the vault with the picture. Bottom: the belt with its buckets, what comes next, and three free tools. Matte and clear, the colours must read at a glance.
 
 ## The rest is up to you
 Static files, no libraries, no sound. Everything above is a starting point: if you have a better idea, do it.

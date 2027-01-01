@@ -1,5 +1,6 @@
 """Deep sea world: assets/worlds/deepsea.webp (2048x2048).
   run.sh world_deepsea.py           quick 512 px test      PCT=50 gives a 1024 px one
+  CROP=.2,.6,.8,.95 renders only that part (x0,y0,x1,y1 from the top left)
   run.sh world_deepsea.py comp      only redo the light, haze and grade on the last render
 Blender renders surfaces (haze is baked into every material), numpy adds shafts, glow and marine snow in linear light."""
 from kit import *
@@ -291,7 +292,7 @@ def caustics(o, scale=26):
     for k, sc in enumerate((scale, scale * 1.7)):
         q = h.new('ShaderNodeVectorMath', p, h.new('ShaderNodeVectorMath', nz.outputs[1], None, None, .9 / scale, operation='SCALE'), operation='ADD'); q = h.new('ShaderNodeVectorMath', q, (k * 3.3, k * 1.7, 0), operation='ADD'); vo = h.t.nodes.new('ShaderNodeTexVoronoi'); vo.feature = 'DISTANCE_TO_EDGE'; vo.inputs['Scale'].default_value = sc; h.t.links.new(q, vo.inputs['Vector'])
         l = h.m('POWER', h.remap(vo.outputs[0], 0., .26, 1., 0.), 2.2); tot = l if tot is None else h.m('ADD', tot, h.m('MULTIPLY', l, .6))
-    h.t.links.new(h.m('ADD', .45, h.m('MULTIPLY', tot, 1.9)), e.inputs[1])
+    h.t.links.new(h.m('ADD', .30, h.m('MULTIPLY', tot, 2.1)), e.inputs[1])
 
 # ---------- the scene ----------
 def height(x, y):
@@ -350,7 +351,9 @@ def safe(mats):
 
 def build():
     global SRC
-    s = scene(SIZE, SIZE, 160, look='AgX - Punchy'); r = s.render; r.resolution_percentage = int(os.environ.get('PCT', 100 if FINAL else 25)); c = bpy.data.cameras.new('cam'); o = bpy.data.objects.new('cam', c); bpy.context.collection.objects.link(o)
+    s = scene(SIZE, SIZE, 160, look='AgX - Punchy'); r = s.render; r.resolution_percentage = int(os.environ.get('PCT', 100 if FINAL else 25)); bd = os.environ.get('CROP')
+    if bd: r.use_border = True; r.border_min_x, r.border_max_y, r.border_max_x, r.border_min_y = [float(q) if k % 2 == 0 else 1 - float(q) for k, q in enumerate(bd.split(','))]
+    c = bpy.data.cameras.new('cam'); o = bpy.data.objects.new('cam', c); bpy.context.collection.objects.link(o)
     o.location = (0, 0, CZ); o.rotation_euler = (math.pi / 2, 0, 0); c.lens = LENS; c.shift_y = .1; c.clip_end = 900; s.camera = o; c.dof.use_dof = True; c.dof.focus_distance = 14; c.dof.aperture_fstop = .42; s.cycles.max_bounces = 4; s.cycles.transparent_max_bounces = 24; s.cycles.sample_clamp_indirect = 4; s.cycles.adaptive_threshold = .02
     s.cycles.samples = 160 if FINAL else int(os.environ.get('SPP', 14)); r.use_persistent_data = False; R = np.random.default_rng(12)
     # materials
@@ -456,8 +459,8 @@ def build():
     sm = bpy.data.materials.new('surface'); h = N(sm); w = h.noise(.22, 3, 1, 'Generated'); tc = h.new('ShaderNodeNewGeometry'); q = h.new('ShaderNodeVectorMath', h.new('ShaderNodeVectorMath', tc, (.10, .16, .1), operation='MULTIPLY'), None, operation='ADD'); nn = h.new('ShaderNodeTexNoise', q, None, 1.1, 4., .55); l = h.m('POWER', h.m('SUBTRACT', 1., h.m('ABSOLUTE', h.m('MULTIPLY', h.m('SUBTRACT', nn, .5), 4.5))), 5.); l = h.m('MAXIMUM', l, 0.); wd = h.new('ShaderNodeVectorMath', h.new('ShaderNodeVectorMath', h.new('ShaderNodeTexCoord', out=5), (SHAFT[0], 1.03, 0), operation='SUBTRACT'), (1.9, 3.4, 0), operation='MULTIPLY'); wl = h.new('ShaderNodeVectorMath', wd, out=1, operation='LENGTH'); mask = h.m('ADD', .03, h.m('EXPONENT', h.m('MULTIPLY', h.m('POWER', wl, 2.), -2.8)))
     h.t.links.new(h.new('ShaderNodeEmission', (.45, 1., .92, 1), h.m('MULTIPLY', h.m('ADD', .15, h.m('MULTIPLY', l, 6.5)), mask)), h.t.nodes['Material Output'].inputs[0]); q = mk((np.array([[-160., 20, 33], [160, 20, 33], [160, 260, 33], [-160, 260, 33]]), np.array([[0, 1, 2, 3]]), np.zeros(4)), sm, 'surface'); q.visible_shadow = q.visible_diffuse = q.visible_glossy = False
     # light
-    k = light('SPOT', (-16, 2, 62), (1, 17, 3), 175000, '#84e9ee', .12); k.data.spot_size = math.radians(70); k.data.spot_blend = .6; caustics(k)
-    light('AREA', (-8, 52, 44), (0, 16, 3), 42000, '#5feaff', 26); light('AREA', (-4, 2, 13), (0, 15, 1), 900, '#ffc4a8', 7); light('AREA', (15, 3, 8), (6, 15, 3), 750, '#ffb48a', 6); light('AREA', (-15, 5, 7), (-6, 15, 3), 750, '#ff86d8', 6); light('AREA', (-3, 12, 24), (4, 28, 14), 9000, '#d8fff4', 8)
+    k = light('SPOT', (-16, 2, 62), (1, 17, 3), 470000, '#8defee', .12); k.data.spot_size = math.radians(70); k.data.spot_blend = .6; caustics(k)
+    light('AREA', (-8, 52, 44), (0, 16, 3), 17000, '#5feaff', 26); light('AREA', (-4, 2, 13), (0, 15, 1), 900, '#ffc4a8', 7); light('AREA', (15, 3, 8), (6, 15, 3), 750, '#ffb48a', 6); light('AREA', (-15, 5, 7), (-6, 15, 3), 750, '#ff86d8', 6); light('AREA', (-3, 12, 24), (4, 28, 14), 9000, '#d8fff4', 8)
     add_water(); bpy.data.orphans_purge()
     return s
 
