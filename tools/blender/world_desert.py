@@ -1,12 +1,15 @@
-"""Desert world backdrop -> assets/worlds/desert.webp   (run.sh world_desert.py [WxH-crop test args])
+"""Desert world backdrop -> assets/worlds/desert.webp   
+run.sh world_desert.py         test render; VIEW=pct,samples,x0,x1,y0,y1 looks at a part (see test_view)
+run.sh world_desert.py grade   redo only the tone and colour of the last render (also with FINAL=1)
 Camera looks along +Y. Terrain is a height field on a camera-shaped grid, so every pixel gets its own geometry."""
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from kit import *
-import numpy as np
+import numpy as np, resource
+mem = lambda: f'{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.1f} GB peak'
 
 CAM, F, HORIZON = 5.2, 40, .25                  # eye height, lens, horizon as a fraction from the top
 SUN = np.array([-.86, -.18, .30]); SUN /= np.linalg.norm(SUN)
-DET = 1 if FINAL else .42                       # geometry detail
+DET = float(os.environ.get('DET', .85 if FINAL else .42))                       # geometry detail
 rng = np.random.default_rng(7)
 SLAB = dict(c=(0, 9.0), h=(3.9, 1.75), top=.75)
 
@@ -119,6 +122,7 @@ def haze(D=640, start=14):
     """Warm air: every material fades towards the sky colour with distance, for camera rays only."""
     for m in bpy.data.materials:
         if not m.use_nodes: continue
+        m.cycles.emission_sampling = 'NONE'      # otherwise every triangle becomes a light: gigabytes of memory and slow
         g = G(m.node_tree); o = next((n for n in g.n if n.type == 'OUTPUT_MATERIAL'), None)
         if not o or not o.inputs[0].links: continue
         s = o.inputs[0].links[0].from_socket; cd = g.n.new('ShaderNodeCameraData'); dist = g.m('MAXIMUM', g.m('SUBTRACT', cd.outputs[2], start), 0.)
@@ -390,7 +394,7 @@ def test_view(s):
     if len(v) > 2: r = s.render; r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = v[2], v[3], 1 - v[5], 1 - v[4]
 
 def build():
-    s = scene(2048, 2048, 36); r = s.render; c = s.cycles; c.max_bounces = 4; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 2; c.adaptive_threshold = .02; test_view(s); r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_mode = 'RGB'; r.image_settings.color_depth = '16'
+    s = scene(2048, 2048, 64); r = s.render; c = s.cycles; c.max_bounces = 4; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 2; c.adaptive_threshold = .02; test_view(s); r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_mode = 'RGB'; r.image_settings.color_depth = '16'
     c = camera((0, 0, CAM), (0, 10, CAM), F); c.data.shift_y = -(.5 - HORIZON); c.data.clip_end = 6000
     light('SUN', SUN * 50, energy=7.0, color='#FFC880', size=math.radians(1.2)); sky_world()
     M = dict(brass=brass(), cream=enamel('#FFF0D6'), ink=mat('ink', '#2B2138', .5), wood=wood('#9A6238'), green=mat('green', '#1E6F66', .45, coat=.4, vary=.1), coral=mat('petal', '#F2644B', .6, sss=.2), velvet=mat('velvet', '#D8402F', .7, sheen=.6), rope=mat('rope', '#E8D3A8', .9), gold=mat('needle2', '#F3CF7A', .5), spine=mat('needle', '#FFF0CF', .5), straw=mat('straw', '#E3B76A', .7, vary=.2), fruit=mat('fruit', '#C7324F', .45, coat=.3), lampshade=mat('shade', '#FFD58A', .6, emit=6),
@@ -417,5 +421,5 @@ def build():
 if __name__ == '__main__':
     raw = os.environ.get('RAW', '/tmp/sandbank-test/desert-raw.exr') if not FINAL else '/tmp/sandbank-test/desert-final-raw.exr'; out = os.path.join(ROOT, 'assets/worlds/desert.webp') if FINAL else '/tmp/sandbank-test/desert.png'
     if 'grade' not in sys.argv:
-        t = time.time(); build(); print(f'built in {time.time() - t:.0f}s', flush=True); s = bpy.context.scene; s.render.filepath = raw; os.makedirs(os.path.dirname(raw), exist_ok=True); t = time.time(); bpy.ops.render.render(write_still=True); print(f'rendered in {time.time() - t:.0f}s', flush=True)
+        t = time.time(); build(); print(f'built in {time.time() - t:.0f}s, {mem()}', flush=True); s = bpy.context.scene; s.render.filepath = raw; os.makedirs(os.path.dirname(raw), exist_ok=True); t = time.time(); bpy.ops.render.render(write_still=True); print(f'rendered in {time.time() - t:.0f}s, {mem()}', flush=True)
     grade(raw, out)
