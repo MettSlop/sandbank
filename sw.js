@@ -18,7 +18,7 @@
  "src/pics.js": "24c4591c5f",
  "src/pix.js": "3f854b7389",
  "src/render.js": "01d334bac0",
- "src/rules.js": "86017aaf02",
+ "src/rules.js": "750c749ebc",
  "src/save.js": "e5388b61f0",
  "src/sim.js": "a4cd35d67d",
  "src/standin.js": "5a74281ddf",
