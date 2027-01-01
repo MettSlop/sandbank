@@ -115,7 +115,7 @@ def attr_mat(name, lo, hi, at, rough=.6, sss=0, spec=.4, vary=.15):
     c = g('HueSaturation', .5, 1., g.rng(g.noise(P, 2.5, 5), .3, .7, 1 - vary, 1 + vary), 1., c); g.l.new(c, b.inputs['Base Color']); b.inputs['Roughness'].default_value = rough
     b.inputs['Subsurface Weight'].default_value = sss; b.inputs['Subsurface Radius'].default_value = (.05, .06, .02); b.inputs['Specular IOR Level'].default_value = spec; return m
 
-def haze(D=520, start=14):
+def haze(D=640, start=14):
     """Warm air: every material fades towards the sky colour with distance, for camera rays only."""
     for m in bpy.data.materials:
         if not m.use_nodes: continue
@@ -377,9 +377,9 @@ def grade(src, out):
     tmp = src.rsplit('.', 1)[0] + '.view.png'; im.save_render(tmp, scene=sc); im = bpy.data.images.load(tmp); im.colorspace_settings.name = 'Non-Color'; w, h = im.size; a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)[::-1, :, :3].astype(np.float32)
     f = np.hypot(*np.meshgrid(np.fft.fftfreq(h) * h, np.fft.rfftfreq(w) * w, indexing='ij')); blur = lambda c, s: np.fft.irfft2(np.fft.rfft2(c) * np.exp(-2 * (math.pi * s * f) ** 2), (h, w))
     L = a @ [.3, .59, .11]; hot = a * ss(.74, 1, L)[..., None]; b = np.stack([.6 * blur(hot[..., i], .006) + .7 * blur(hot[..., i], .03) for i in range(3)], -1) * [1, .86, .62]; a = 1 - (1 - a.clip(0, 1)) * (1 - .30 * b.clip(0, 1))
-    L = (a @ [.3, .59, .11])[..., None]; a = a + (1 - ss(.05, .5, L)) * np.array([.016, -.006, .042]) + ss(.5, 1, L) * np.array([.012, .002, -.022]); a = L + (a - L) * 1.10
+    L = (a @ [.3, .59, .11])[..., None]; a = a + (1 - ss(.05, .5, L)) * np.array([.016, -.006, .042]) + ss(.5, 1, L) * np.array([.012, .002, -.022]); a = L + (a - L) * 1.10; a = a + .30 * (ss(0, 1, a) - a)
     y, x = np.mgrid[0:h, 0:w]; calm = (ss(.27, .36, x / w) * ss(.73, .64, x / w) * ss(.27, .34, y / h) * ss(.70, .62, y / h))[..., None]; a = a * (1 - calm) + calm * np.stack([blur(a[..., i], .0011) for i in range(3)], -1)      # a little soft behind the glass
-    glow = np.exp(-np.hypot(x / w + .12, (y / h - .02) * 1.2) / .42)[..., None] * np.array([1, .80, .50]); a = 1 - (1 - a.clip(0, 1)) * (1 - .34 * glow); v = np.hypot((x / w - .5) * .9, (y / h - .52) * .9); a = a * (1 - .22 * ss(.34, .78, v))[..., None]; a = a + np.random.default_rng(1).normal(0, .004, (h, w, 1)); im = Image.fromarray((a.clip(0, 1) * 255 + .5).astype(np.uint8)); os.makedirs(os.path.dirname(out), exist_ok=True)
+    glow = np.exp(-np.hypot(x / w + .12, (y / h - .02) * 1.2) / .42)[..., None] * np.array([1, .80, .50]); a = 1 - (1 - a.clip(0, 1)) * (1 - .24 * glow); v = np.hypot((x / w - .5) * .9, (y / h - .52) * .9); a = a * (1 - .22 * ss(.34, .78, v))[..., None]; a = a + np.random.default_rng(1).normal(0, .004, (h, w, 1)); im = Image.fromarray((a.clip(0, 1) * 255 + .5).astype(np.uint8)); os.makedirs(os.path.dirname(out), exist_ok=True)
     im.save(out, **({'quality': 90, 'method': 6} if out.endswith('.webp') else {})); print('GRADED', out, im.size)
 
 def test_view(s):

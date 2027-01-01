@@ -1,9 +1,9 @@
 // The bank's furniture: every screen, the HUD and where things stand. main.js tells it what to show.
 import { installButton } from './install.js';
-import { WORLDS, TOOLS } from './data.js';
+import { WORLDS, TOOLS, GW } from './data.js';
 import { save } from './save.js';
 import { ART, develop, ink, sandUrl } from './pix.js';
-import { Docks } from './docks.js';
+import { Belt, DEEP } from './belt.js';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fmt = n => Math.round(n).toLocaleString('en-US');
@@ -18,7 +18,7 @@ const pick = (list, seed) => list[Math.abs(seed | 0) % list.length];
 
 const postmark = (top, bottom, got, of) => `<svg class="postmark" viewBox="0 0 120 120" aria-label="${got} of ${of} stars"><path id="arcT" d="M17.5 60a42.5 42.5 0 0 1 85 0" fill="none"/><path id="arcB" d="M10 60a50 50 0 0 0 100 0" fill="none"/><g fill="none" stroke="currentColor"><circle cx="60" cy="60" r="56" stroke-width="3"/><circle cx="60" cy="60" r="35" stroke-width="2"/></g>
   <g fill="currentColor" text-anchor="middle"><text class="ring"><textPath href="#arcT" startOffset="50%">${top}</textPath></text><text class="ring"><textPath href="#arcB" startOffset="50%">${bottom}</textPath></text><text y="64" x="60" class="big">${got}</text><text y="79" x="60" class="of">of ${of} stars</text></g></svg>`;
-const BUCKET = '<svg viewBox="0 0 64 64"><path d="M12 24Q32-8 52 24" fill="none" stroke="#8a5a16" stroke-width="4"/><path d="M14 23Q22 9 32 11t18 12z" fill="#ffc63a"/><path d="M20 19q5-5 11-4M38 16l4 3" stroke="#fff0b0" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M9 22h46l-6 36q-17 6-34 0z" fill="#F2644B"/><path d="M9 22h46l-1.3 8H10.3z" fill="#c9442f"/><path d="M16 34l3 20" stroke="#ff9a7c" stroke-width="4" stroke-linecap="round"/></svg>';
+const BUCKET = '<svg viewBox="0 0 64 64"><path d="M9 20C11-1 53-1 55 20" fill="none" stroke="#c9b48c" stroke-width="3.5"/><path d="M12 20Q20 6 32 9t20 11z" fill="#ffc63a"/><path d="M10 22h44l-6 36q-16 5-32 0z" fill="#f2644b"/><path d="M7 18h50v8H7z" fill="#f2644b"/><path d="M10 26h44l-1 4H11z" fill="#c23a2b" opacity=".5"/></svg>';
 
 export class UI {
   constructor(handlers) {
@@ -26,7 +26,7 @@ export class UI {
     this.known = import('./levels.js').then(m => this.levels = m.LEVELS).catch(() => {});
     const json = (f, use) => fetch(ART + f).then(r => r.ok ? r.json() : null).then(j => { if (j) { use(j); dispatchEvent(new Event('resize')); } }).catch(() => {});
     json('vault/frames.json', j => Object.assign(this.frames, j)); json('crab/crab.json', j => this.crabK = j.w / j.h);
-    ink(); document.documentElement.style.setProperty('--gold', `url(${sandUrl(['#c98a12', '#ffc63a', '#ffe9a0'], 120, 24)}) 0 0/60px 12px`); this.build(); this.offline(); this.docks = new Docks($('#docks'), (...a) => this.grain?.(...a)); addEventListener('docks', () => this.layout());
+    ink(); document.documentElement.style.setProperty('--gold', `url(${sandUrl(['#c98a12', '#ffc63a', '#ffe9a0'], 120, 24)}) 0 0/60px 12px`); this.build(); this.offline(); this.belt = new Belt($('#belt'), (...a) => this.grain?.(...a)); addEventListener('belt', () => this.layout());
     addEventListener('click', e => this.click(e)); addEventListener('keydown', e => this.key(e)); addEventListener('resize', () => this.layout()); this.layout();
   }
 
@@ -35,7 +35,7 @@ export class UI {
     const add = (html, to = document.body) => { to.insertAdjacentHTML('beforeend', html); return to.lastElementChild; };
     this.probe = add('<i style="position:fixed;visibility:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)"></i>');
     $('#goals').classList.add('sign');
-    $('#tools').innerHTML = Object.entries(TOOLS).map(([id, t]) => { const face = `${pic('ui/tool-' + id)}<span>${t.name}</span>`; return `<button class="tool" data-tool="${id}" data-do="tool:${id}" aria-label="${t.name}. ${t.text}"><i class="off">${face}</i><i class="full">${face}</i></button>`; }).join('');
+    $('#tools').innerHTML = Object.entries(TOOLS).map(([id, t]) => { return `<button class="tool" data-tool="${id}" data-do="tool:${id}" aria-label="${t.name}. ${t.text}"><i>${pic('ui/tool-' + id)}</i><span>${t.name}</span></button>`; }).join('');
     this.meter = add('<div id="score" aria-hidden="true"><i class="lamp"></i></div>', $('#stage')); this.digits = [];
     add(knob('pause', 'pause', 'Pause', 'stop'));
     this.el = {}; for (const s of ['title', 'map', 'won', 'lost', 'pause', 'howto']) this.el[s] = add(`<section class="screen ${s}"></section>`);
@@ -43,8 +43,8 @@ export class UI {
   }
   // fn(color, w, h) -> canvas full of that sand: the renderer's view.sandImage
   sand(fn) { this.grain = fn; }
-  // A bucket's opening in page pixels: { x (its middle), y, w }
-  mouth(dock) { return this.docks.mouth(dock); }
+  // Opening of the bucket with this id in page pixels: { x (its middle), y, w }, or null. Still answers for a bucket that has just left.
+  mouth(id) { return this.belt.mouth(id); }
   world(w) { // crossfade to another place
     if (this.place === w) return; this.place = w; const box = $('#world'), im = new Image(); im.alt = '';
     im.onload = () => { if (this.place !== w) return im.remove(); (im.decode?.() ?? Promise.resolve()).catch(() => {}).then(() => { if (this.place !== w) return im.remove(); im.className = 'on'; for (const o of $$('img', box)) if (o !== im) setTimeout(() => o.remove(), 800); }); };
@@ -90,7 +90,7 @@ export class UI {
 
   // ---- screens ----
   show(name, data) {
-    const was = this.screen, B = document.body; if (data?.docks) this.game = data; this.screen = B.dataset.screen = name;
+    const was = this.screen, B = document.body; if (data?.belt) this.game = data; this.screen = B.dataset.screen = name;
     if (name === 'title' && this.renew) return location.reload();
     if (name !== 'howto') B.classList.toggle('ingame', ['play', 'won', 'lost', 'pause'].includes(name));
     if (was === 'howto') this.stopDemo(); $('#toast').classList.remove('on');
@@ -98,7 +98,7 @@ export class UI {
       if (k === name) { this['draw_' + k](el, data); el.classList.remove('off', 'torn', 'on'); void el.offsetWidth; el.classList.add('on'); }
       else if (el.classList.contains('on')) { el.classList.replace('on', 'off'); setTimeout(() => el.classList.remove('off'), 450); }
     }
-    if (name === 'play' && this.game) { const w = this.game.level.world, f = `${ART}vault/frame-${WORLDS[w].id}.webp`, im = $('#frame'); this.world(w); if (this.frame !== f) { im.classList.remove('missing'); im.src = this.frame = f; } if (this.goalsFor !== this.game) this.docks.set(this.game); this.layout(); this.hud(this.game); }
+    if (name === 'play' && this.game) { const w = this.game.level.world, f = `${ART}vault/frame-${WORLDS[w].id}.webp`, im = $('#frame'); this.world(w); if (this.frame !== f) { im.classList.remove('missing'); im.src = this.frame = f; } this.layout(); if (this.belt.game !== this.game) this.belt.set(this.game); this.hud(this.game); }
     if (name === 'play' && data?.level?.tip && this.tipped !== data) { this.tipped = data; setTimeout(() => this.screen === 'play' && this.game === data && this.toast(data.level.tip, 2600), was === 'pause' ? 300 : 1300); }
     this.note();
   }
@@ -159,7 +159,7 @@ export class UI {
     const w = g.level.world, night = g.level.endless || g.index < 0, can = !g.rescued;
     if (night) { if (this.booked !== g || this.nightScore !== g.score) this.result = save.night(w, g.score); this.booked = g; this.nightScore = g.score; this.fromNight = true; this.nightWorld = w; }
     el.innerHTML = `<div class="scrim"></div><div class="letter"><div class="notice paper"><small>${WORLDS[w].name}</small><h2>${night ? 'Night shift over' : "Counter's full"}</h2>${night ? `<dl><dt class="sum">Banked</dt><dd class="sum" data-count></dd><dt>Best night</dt><dd>${fmt(save.nightBest(w))}</dd></dl>` : `<p>${pick(['Dear customer, your sand is on our shoes. It belongs in a bucket.', 'Dear customer, sand without a bucket has to wait here. There was rather a lot of it.', 'Dear customer, we can no longer find the pens.'], g.score)}</p>`}<em class="ink over">${night && this.result.record ? 'New best' : 'Declined'}</em></div>
-      ${can ? `<button class="coupon paper" data-do="second"><span class="bucket">${BUCKET}</span><span><b>One clean sweep, on the house</b><small>Pinch clears the counter and you carry on.</small></span></button>` : ''}</div>
+      ${can ? `<button class="coupon paper" data-do="second"><span class="pail">${BUCKET}</span><span><b>One clean sweep, on the house</b><small>Pinch clears the counter and you carry on.</small></span></button>` : ''}</div>
       <div class="row">${knob('book', 'map', 'All levels')}${can ? btn('Sweep it up', 'second', 'main') : btn('Try again', 'retry', 'main')}${can ? knob('again', 'retry', 'Try again') : '<i class="knob none"></i>'}</div>`;
     if (night) this.count($('[data-count]', el), g.score, 300, 800);
   }
@@ -173,7 +173,7 @@ export class UI {
   howto(then) { this.back = { screen: this.screen, then }; this.show('howto'); }
   closeHow() { save.mark('how'); const b = this.back; this.back = null; if (b?.then) b.then(); else this.show(b?.screen || 'title', this.game); }
   draw_howto(el) {
-    el.innerHTML = `<div class="scrim" data-do="shut"></div><div class="leaflet paper"><h2>How it works</h2><div class="demo"><div class="arch"><canvas class="art"></canvas></div><div class="mini docks"></div><canvas class="fly"></canvas><svg class="hand" viewBox="0 0 64 80"><path d="M22 44V12a7 7 0 0 1 14 0v22l2-.5a5.5 5.5 0 0 1 7 3 5.5 5.5 0 0 1 7 2.5 5.5 5.5 0 0 1 7 5V58q0 18-17 18h-7q-9 0-14-9L9 49q-2-5 2.5-7.5t10.5 2.5z"/></svg></div><ol><li><b>Rub</b> the picture, one colour at a time.</li><li>The sand <b>pours into its bucket</b>.</li><li>And behind it: <b>another picture</b>.</li></ol>${btn(this.back?.then ? 'Open the doors' : 'Got it', 'shut', 'main')}</div>`;
+    el.innerHTML = `<div class="scrim" data-do="shut"></div><div class="leaflet paper"><h2>How it works</h2><div class="demo"><div class="arch"><canvas class="art"></canvas></div><div class="mini belt"></div><canvas class="fly"></canvas><svg class="hand" viewBox="0 0 64 80"><path d="M22 44V12a7 7 0 0 1 14 0v22l2-.5a5.5 5.5 0 0 1 7 3 5.5 5.5 0 0 1 7 2.5 5.5 5.5 0 0 1 7 5V58q0 18-17 18h-7q-9 0-14-9L9 49q-2-5 2.5-7.5t10.5 2.5z"/></svg></div><ol><li><b>Dig</b> the picture away from below.</li><li>Catch each colour in <b>its own bucket</b>.</li><li>Don’t let the <b>counter</b> overflow.</li></ol>${btn(this.back?.then ? 'Open the doors' : 'Got it', 'shut', 'main')}</div>`;
     this.stopDemo(); const me = this.demo = {}, steps = $$('li', el);
     import('./demo.js').then(m => { if (this.demo === me) me.end = m.demo($('.demo', el), this.grain, n => steps.forEach((s, i) => s.classList.toggle('on', i === n))); }).catch(e => console.warn(e));
   }
@@ -181,7 +181,7 @@ export class UI {
 
   // ---- while playing ----
   hud(g) {
-    if (!g?.docks) return; const box = $('#goals'), things = g.things || [], night = !!g.level.endless;
+    if (!g?.belt) return; const box = $('#goals'), things = g.things || [], night = !!g.level.endless;
     if (this.goalsFor !== g) { // a new level
       this.goalsFor = g; this.had = []; this.charged = {}; this.scoreAt = g.score; this.scoreShown = this.pct = -1; const n = night ? 1 : g.level.pics?.length || 1;
       box.innerHTML = `<div class="paidin"><b></b><small></small><s><u></u>${Array.from({ length: n - 1 }, (_, i) => `<i style="left:${(i + 1) / n * 100}%"></i>`).join('')}</s></div>`; this.tube = $('u', box);
@@ -196,7 +196,7 @@ export class UI {
       const have = Math.min(o.have, o.need), now = `${have}/${o.need}`, was = this.had[i]; if (now === was) return; this.had[i] = now; const el = box.children[i + 1], done = have >= o.need;
       $('b', el).textContent = o.need > 1 && !night ? now : ''; el.classList.toggle('done', done); el.classList.toggle('gone', done && night); if (was) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } box.classList.toggle('tight', this.had.length > 1 && !night);
     });
-    this.docks.hud(g);
+    this.belt.hud(g);
     for (const b of this.toolEls ??= $$('.tool')) {
       const id = b.dataset.tool, k = clamp(g.charge?.[id] ?? 0, 0, 1), was = this.charged[id]; if (Math.abs(k - (was ?? -1)) < .004) continue; this.charged[id] = k;
       b.style.setProperty('--k', k); b.classList.toggle('ready', k >= 1); b.classList.remove('ring'); if (was !== undefined && k >= 1) { void b.offsetWidth; b.classList.add('ring'); }
@@ -222,18 +222,19 @@ export class UI {
   layout() {
     const W = innerWidth, H = innerHeight, pad = getComputedStyle(this.probe), [T, R, B, L] = ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(pad['padding' + k]) || 0), wide = W > H * 1.05, root = document.body.style;
     const css = (el, o) => { const s = (typeof el === 'string' ? $(el) : el).style; for (const k in o) s[k] = o[k] + 'px'; }; document.body.classList.toggle('wide', wide);
-    const { size: [fw, fh], inside: [ix, iy, iw, ih], ledge } = this.frames, asp = fw / fh, g = clamp(H * .011, 5, 12), met = clamp(H * .034, 23, 32), goalsH = clamp(H * .068, 46, 64), kn = clamp(H * .058, 42, 52), LAP = .055; // the buckets stand in front of the vault's base
-    const band = wide ? clamp(H * .13, 46, 110) : Math.max(goalsH + met + 6, clamp(H * .118, 76, 108)), dk = clamp(H * (wide ? .2 : .178), 86, 176), tl = clamp(H * (wide ? .07 : .066), 40, 62), edge = dk * .17, foot = wide ? Math.max(20, H * .05) : edge + tl + g * 1.4, free = H - T - B - band - dk - foot - g * (wide ? 1.5 : 2);
-    const h = Math.min(free / (1 - LAP), (Math.min(W, 620) - 6) / asp, wide ? W * .5 / asp : 1e9), w = h * asp, x = wide ? L + (W - L - R - w) / 2 : (W - w) / 2, slack = free - h * (1 - LAP), y = T + g + band + slack * .5, n = this.game?.docks?.length || 3, front = y + h * (1 - LAP) + dk + slack * .2, ch = band * (wide ? .98 : 1.02);
-    const across = wide ? Math.min(Math.max(w * 1.1, n * dk * .86), W * .56) : Math.min(W - 2 * g, 600), left = x + w / 2 - across / 2; this.docks?.layout({ left, top: front - dk, width: across, height: dk });
-    css('#shelf', { top: front - dk * .62, bottom: -2 }); root.setProperty('--edge', dk * .71 + 'px'); root.setProperty('--th', tl + 'px'); let cx;
+    const { size: [fw, fh], inside: [ix, iy, iw, ih], ledge } = this.frames, asp = fw / fh, g = clamp(H * .011, 5, 12), met = clamp(H * .034, 23, 32), goalsH = clamp(H * .068, 46, 64), kn = clamp(H * .058, 42, 52);
+    const band = wide ? clamp(H * .13, 46, 110) : Math.max(goalsH + met + 6, clamp(H * .118, 76, 108)), bh = clamp(H * (wide ? .116 : .084), 46, 98), rail = Math.round(bh * .4), END = 6, LOW = .74, row = wide ? Math.max(6, H * .025) : clamp(H * .086, 54, 78), free = H - T - B - band - g - bh * (LOW + DEEP * .4) - rail - row - 4; // from top to bottom: crab and signs, vault, belt with buckets, and (upright) a row with the ramp and the tools
+    const h = Math.min(free, (Math.min(W, 620) - 6) / asp, wide ? W * .5 / asp : 1e9), w = h * asp, x = wide ? L + (W - L - R - w) / 2 : (W - w) / 2, slack = free - h, y = T + g + band + slack * .45, ch = band * (wide ? .98 : 1.02), across = Math.min(W - 2 * g, 600), left = (W - across) / 2;
+    const k = w * iw / fw / GW, x0 = x + w * ix / fw, by = y + h + bh * LOW + slack * .2, bw = bh * .88, under = by + bh * DEEP * .4 + rail, end = !wide && x0 / k < 18 ? x0 / k + 4 : END; let th = clamp(H * .053, 36, 56), ramp, cx;
     if (!wide) {
-      cx = Math.max(left, x) - x - ch * this.crabK * .08; const gl = x + cx + ch * this.crabK - 2;
-      css('#goals', { left: gl, top: y - band, width: left + across - kn - 6 - gl, height: goalsH }); css('.stop', { left: left + across - kn, top: y - band + (goalsH - kn) / 2, width: kn, height: kn }); css('#tools', { left, top: front + edge + g * .5, width: across, height: tl });
+      const tw = th * 3 + 20, small = .72, q = bw * small, room = across - tw - 30, show = clamp(Math.floor(room / (q * .98)), 3, 6), D = [Math.min(q * 1.16, (room - q) / (show - 1)), q * .06], slip = under + (H - B - under) * .5; ramp = { F: [left + q * .56, slip + q * .5 - D[1] * (show - 1) * .5], D, small, show };
+      css('#tools', { left: left + across - tw, top: slip - (th + 16) * .5, width: tw - 4, height: th + 16 }); cx = Math.max(left, x) - x - ch * this.crabK * .08; const gl = x + cx + ch * this.crabK - 2;
+      css('#goals', { left: gl, top: y - band, width: left + across - kn - 6 - gl, height: goalsH }); css('.stop', { left: left + across - kn, top: y - band + (goalsH - kn) / 2, width: kn, height: kn });
     } else {
-      cx = w * .08; const gap = clamp(W * .022, 10, 34), side = (across - w) / 2, col = Math.min(230, x - side - L - gap * 1.6), things = this.game?.things?.length || 0, row = clamp(h * .13, 34, 58);
-      css('#goals', { left: x - side - gap - col, top: y + h * .03, width: col, height: row * (1 + things) + 50 }); css('#tools', { left: x + w + side + gap, top: y + h * .03, width: col, height: tl * 3 + g * 2 }); css('.stop', { left: W - R - kn - 14, top: T + 12, width: kn, height: kn });
+      cx = w * .08; th = clamp(H * .085, 40, 64); const gap = clamp(W * .03, 14, 44), col = Math.min(230, x - L - gap * 1.6), things = this.game?.things?.length || 0, line = clamp(h * .13, 34, 58), small = .84, q = bw * small, D = [-q * 1.14, -q * .16], F = [x0 - END * k - bw * 1.35, by - bh * .1]; ramp = { F, D, small, show: clamp(Math.floor((F[0] - L - q) / -D[0]) + 1, 2, 5) };
+      css('#goals', { left: x - gap - col, top: y + h * .03, width: col, height: line * (1 + things) + 50 }); css('#tools', { left: x + w + gap, top: y + h * .05, width: col, height: th * 3 + g * 3 }); css('.stop', { left: W - R - kn - 14, top: T + 12, width: kn, height: kn });
     }
+    ramp.tilt = Math.atan(ramp.D[1] / ramp.D[0]) * 57.3; root.setProperty('--th', th + 'px'); this.belt?.layout({ x0, k, end, y: by, bh, rail, ...ramp });
     css('#stage', { left: x, top: y, width: w, height: h }); css('#sand', { left: w * ix / fw, top: h * iy / fh, width: w * iw / fw, height: h * ih / fh });
     css('#crab', { left: cx, top: ledge * h / fh - ch * .97, width: ch * this.crabK, height: ch }); css(this.meter, { bottom: h - ledge * h / fh - 1, right: w * .03, height: met });
     for (const [k, v] of [['--met', met], ['--gh', goalsH], ['--g', g], ['--vault', y + h * .16]]) root.setProperty(k, v + 'px');

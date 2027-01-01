@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sand test</title>
 <!-- Drives src/render.js with the real sim and a few test pictures: rub the picture with your finger.
-     ?world=0-4 &scene=play|hole|deep|next|wet|rub|counter|walls|things|glow &danger=0..1 &pic=<name in assets/pics/<world>.json> &still=1 (a fixed picture for screenshots) -->
+     ?world=0-4 &scene=play|dig|deep|next|wet|rub|counter|walls|things|glow &danger=0..1 &pic=<name in assets/pics/<world>.json> &still=1 (a fixed picture for screenshots) -->
 <style>
 body{margin:0;background:#3b3348;color:#fff3dc;font:600 13px system-ui;display:grid;justify-items:center;gap:10px;padding:10px}
 #v{width:300px;height:420px;border-radius:6px;box-shadow:0 0 0 9px #c9973f,0 0 0 10px #7a5518,0 12px 30px #0008;touch-action:none}
@@ -11,7 +11,7 @@ body{margin:0;background:#3b3348;color:#fff3dc;font:600 13px system-ui;display:g
 <script type="module">
 import { SandView } from '../src/render.js';
 import { Sim } from '../src/sim.js';
-import { GW, GH, PH, WALL, WORLDS } from '../src/data.js';
+import { GW, GH, PH, WORLDS } from '../src/data.js';
 import { unpack } from '../src/pics.js';
 const Q = new URLSearchParams(location.search), cv = document.getElementById('v'), still = Q.has('still');
 let seed = +Q.get('seed') || 5; const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -36,37 +36,41 @@ function draw(n, W) {
 
 // Helpers around the sim. Coordinates are in grains
 const near = (px, py, x0, y0, x1, y1) => { const t = Math.max(0, Math.min(1, ((px - x0) * (x1 - x0) + (py - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2 || 1))); return Math.hypot(px - x0 - t * (x1 - x0), py - y0 - t * (y1 - y0)); };
-const cut = (S, x0, y0, x1, y1, r) => { for (let y = 0; y < PH; y++) for (let x = 0; x < GW; x++) { const i = y * GW + x; if (S.pc[i] && near(x, y, x0, y0, x1, y1) < r - R() * 1.5) S.show(i, S.pd[i] + 1); } };   // one picture away, no loose sand
-const put = (S, x, y, k, v = R() * 256) => { const i = y * GW + x; if (x < 0 || y < 0 || x >= GW || y >= GH || S.c[i]) return; S.c[i] = k; S.v[i] = v; S.loose[k]++; };
+const drop = (S, i) => { if (S.a[i] !== 10) return; S.a[i] = 0; S.count[S.layer][S.pc[i]]--; S.picLeft--; S.show(i, S.layer + 1); };   // gone, without loose sand
+const cut = (S, x0, y0, x1, y1, r) => { for (let y = 0; y < PH; y++) for (let x = 0; x < GW; x++) if (near(x, y, x0, y0, x1, y1) < r - R() * 1.5) drop(S, y * GW + x); };
+const put = (S, x, y, k, v = R() * 256) => { const i = y * GW + x; if (x < 0 || y < 0 || x >= GW || y >= GH || S.a[i]) return; S.a[i] = k; S.v[i] = v; S.loose[k]++; };
 const heap = (S, cx, h, k, slope = .55) => { for (let x = 0; x < GW; x++) for (let y = 0; y < h - Math.abs(x - cx) * slope; y++) put(S, x, GH - 1 - y, k); S.wake(); };
 
 const view = window.view = new SandView(cv, { auto: Q.has('auto') }); window.frame = (t) => view.draw(sim, t, { brush, danger }); let sim, brush = null, danger = +Q.get('danger') || 0, mode = 'play', wi = +Q.get('world') || 0, real = {};
 async function pics(n) { const W = WORLDS[wi]; real[W.id] ??= await fetch(`../assets/pics/${W.id}.json`).then((r) => r.ok ? r.json() : {}).catch(() => ({})); const P = real[W.id], k = Object.keys(P), at = k.indexOf(Q.get('pic')); return [0, 1, 2].slice(0, n).map((i) => k.length ? unpack(P[k[(Math.max(0, at) + i) % k.length]].rle) : draw(i, W)); }
 async function scene(s) {
-  mode = s; brush = null; const L = await pics(s === 'deep' ? 3 : 2), S = new Sim({ layers: L, docks: 3, gravity: WORLDS[wi].gravity }), open = [0, [0], [1], [2], [0], [1], [2]], go = (n) => { for (let i = 0; i < n; i++) S.step(); };
-  S.take = () => true; const shut = ['counter', 'things', 'glow', 'wet'].includes(s); S.route(shut ? [] : open, shut ? [] : open);
-  const holes = () => { cut(S, 24, 40, 128, 60, 16); cut(S, 140, 120, 200, 80, 18); cut(S, 60, 184, 180, 216, 16); };
-  const wave = (k, n, y0 = 104) => { for (let i = 0; i < n; i++) { const a = i / 46, x = 200 - a * 112, y = y0 + Math.sin(a * 9) * 22, b = (i + 1) / 46; S.rub(x, y, 200 - b * 112, y0 + Math.sin(b * 9) * 22, k); S.step(); if (still && n - i < 30) view.loose(S, 1 / 60); brush = { x, y, color: k, down: true }; } };
-  const common = (x0, y0, x1, y1) => { const n = new Int32Array(8); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) n[S.pc[y * GW + x]]++; n[0] = 0; return n.indexOf(Math.max(...n)); };
-  if (s === 'hole' || s === 'deep' || s === 'things') holes();
-  if (s === 'hole' || s === 'deep') { cut(S, 60, 52, 104, 58, 10); cut(S, 164, 108, 188, 88, 9); cut(S, 100, 198, 144, 208, 8); if (s === 'deep') { cut(S, 72, 54, 96, 57, 7); cut(S, 16, 80, 80, 148, 18); cut(S, 28, 92, 68, 136, 12); cut(S, 40, 104, 56, 120, 6); } }
-  if (s === 'wet') { const k = common(40, 20, 200, 120); for (let i = 0; i < S.pw.length; i++) S.pw[i] = S.pc[i] === k ? 1 : 0; holes(); for (let y = GH - 1; y > GH - 40; y--) for (let x = 0; x < GW; x++) if (GH - y < 34 - Math.abs(x - 90) * .4) { put(S, x, y, k); S.w[y * GW + x] = 1; } }
-  if (s === 'rub') wave(common(100, 80, 200, 130), +Q.get('n') || 46);
-  if (s === 'counter') { heap(S, 50, 62, 1); heap(S, 170, 70, 3); heap(S, 120, 36, 2, .3); heap(S, 215, 52, 4); go(120); wave(common(100, 80, 200, 130), +Q.get('n') || 40); danger ||= .8; }
-  if (s === 'walls') { const pegs = [[60, 168], [120, 148], [180, 168], [90, 204], [150, 204]], rods = [[0, 252, 68, 284], [239, 252, 172, 284]]; S.walls((x, y) => pegs.some(([a, b]) => Math.hypot(x - a, y - b) < 10.5) || rods.some((q) => near(x, y, ...q) < 7)); wave(common(100, 80, 200, 130), 46, 90); go(20); brush = null; }
-  if (s === 'things') { heap(S, 120, 40, 2, .14); go(60); S.addThing('coin', 28, 200).free = true; S.addThing('bar', 120, 190).free = true; S.things.forEach((o) => S.paint(o, 9)); go(160); S.addThing('gem', 92, 36); S.addThing('key', 156, 72); S.addThing('pearl', 104, 186); cut(S, 108, 54, 112, 54, 24); }
-  if (s === 'glow') { holes(); heap(S, 80, 66, 1); heap(S, 180, 58, 4); go(60); for (let i = 0; i < S.c.length; i++) if (S.c[i] === 1) S.f[i] = 210; }
-  S.layer ??= 0; if (s === 'next') { holes(); sim = window.sim = S; if (still) { frame(1); S.layer = 1; for (let i = 0; i < S.pc.length; i++) if (!S.pd[i]) S.show(i, 1); frame(1.01); view.open = +Q.get('open') || .45; } else setTimeout(() => { S.layer = 1; for (let i = 0; i < S.pc.length; i++) if (!S.pd[i]) S.show(i, 1); }, 1500); }
+  mode = s; brush = null; const pegs = [[60, 168], [120, 148], [180, 168], [90, 204], [150, 204]], rods = [[0, 252, 68, 284], [239, 252, 172, 284]];
+  const S = new Sim({ layers: await pics(s === 'deep' ? 3 : 2), gravity: WORLDS[wi].gravity, brass: s === 'walls' && ((x, y) => pegs.some(([a, b]) => Math.hypot(x - a, y - b) < 10.5) || rods.some((q) => near(x, y, ...q) < 7)) }), go = (n) => { for (let i = 0; i < n; i++) S.step(); };
+  S.take = () => 1; S.open(['counter', 'things', 'glow', 'wet', 'dig'].includes(s) ? [] : [1, 2, 3, 4, 5, 6].map((color) => ({ color, from: color * 34 - 22, to: color * 34 + 18 })));
+  const stroke = (pts, per = 3, keep = 14) => { const all = []; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / per / 2); for (let k = 0; k < n; k++) all.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } all.length = Math.min(all.length, +Q.get('n') || 999); // a finger along some points
+    all.forEach(([x, y], i) => { const [X, Y] = all[i + 1] || [x, y]; S.rub(x, y, X, Y); S.step(); brush = { x, y, down: true }; if (still && all.length - i < keep) { sim = S; frame(1 + i / 60); } }); };
+  const shaft = () => { cut(S, 126, 262, 118, 150, 15); cut(S, 118, 150, 52, 128, 14); cut(S, 120, 196, 186, 176, 13); cut(S, 186, 176, 200, 120, 12); cut(S, 30, 262, 40, 236, 17); };
+  if (s === 'dig' || s === 'deep') { // dug from below: a shaft, and ledges with sand on them
+    shaft(); const ledge = (x0, x1, y0, h, k) => { for (let x = x0; x < x1; x++) { let y = y0; if (S.a[y * GW + x]) continue; while (y < PH && !S.a[y * GW + x]) y++; if (y < PH) for (let q = 0; q < h - Math.abs(x - (x0 + x1) / 2) * .35 + R(); q++) put(S, x, y - 1 - q, k); } };
+    ledge(44, 100, 122, 17, 2); ledge(140, 200, 172, 16, 1); heap(S, 124, 46, 3); go(20); brush = { x: 198, y: 118, down: true };
+  }
+  if (s === 'next') { shaft(); sim = window.sim = S; const over = () => { for (let i = 0; i < GW * PH; i++) drop(S, i); S.place(1); }; if (still) { frame(1); over(); frame(1.01); view.open = +Q.get('open') || .15; } else setTimeout(over, 1500); }
+  if (s === 'wet') { for (let y = 120; y < PH; y++) for (let x = 0; x < GW; x++) S.pw[y * GW + x] = y > 130 + Math.sin(x / 22) * 8 ? 1 : 0; shaft(); heap(S, 110, 40, 2); for (let i = 0; i < S.w.length; i++) if (S.a[i] === 2 && i % GW > 90) S.w[i] = 1; }
+  if (s === 'rub') stroke([[130, 262], [124, 190], [70, 150], [130, 110], [190, 150], [200, 100]]);
+  if (s === 'counter') { heap(S, 50, 62, 1); heap(S, 170, 66, 3); heap(S, 120, 36, 2, .3); heap(S, 215, 52, 4); go(60); stroke([[90, 262], [90, 190], [150, 150], [180, 120]]); danger ||= .8; }
+  if (s === 'walls') { stroke([[120, 262], [120, 180], [60, 130], [180, 120], [200, 200], [210, 240]]); go(6); }
+  if (s === 'things') { shaft(); heap(S, 120, 40, 2, .14); go(60); S.addThing('coin', 60, 20); S.addThing('bar', 120, 20); S.things.forEach((o) => { o.free = true; o.y = 270; S.paint(o, 9); }); go(120); S.addThing('gem', 84, 126); S.addThing('key', 180, 110); S.addThing('pearl', 104, 196); S.addThing('shell', 40, 60); }
+  if (s === 'glow') { shaft(); heap(S, 80, 66, 1); heap(S, 180, 58, 4); go(60); for (let i = 0; i < S.a.length; i++) if (S.a[i] === 1) S.f[i] = 210; }
   sim = window.sim = S;
 }
 async function setWorld(i) { wi = i; view.world(i); tray(); await scene(mode); }
 function tray() { const t = document.getElementById('tray'); t.textContent = ''; for (const c of [1, 2, 3, 4, 5, 6]) t.append(view.sandImage(c, 44, 30 + c * 6)); }
 const B = document.getElementById('b'), btn = (n, f) => { const b = document.createElement('button'); b.textContent = n; b.onclick = f; B.append(b); };
-WORLDS.forEach((w, i) => btn(w.id, () => setWorld(i))); for (const s of ['play', 'hole', 'deep', 'next', 'wet', 'rub', 'counter', 'walls', 'things', 'glow']) btn(s, () => scene(s)); btn('danger', () => danger = danger ? 0 : 1); btn('shine', () => view.shine());
+WORLDS.forEach((w, i) => btn(w.id, () => setWorld(i))); for (const s of ['play', 'dig', 'deep', 'next', 'wet', 'rub', 'counter', 'walls', 'things', 'glow']) btn(s, () => scene(s)); btn('danger', () => danger = danger ? 0 : 1); btn('shine', () => view.shine());
 view.resize(cv.clientWidth, cv.clientHeight, devicePixelRatio); mode = Q.get('scene') || 'play'; await setWorld(wi);
 const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * GW, (e.clientY - r.top) / r.height * GH]; }; let pen = null;
-cv.onpointerdown = (e) => { const [x, y] = at(e); cv.setPointerCapture(e.pointerId); pen = { x, y, c: sim.pc[(y | 0) * GW + (x | 0)] }; brush = { x, y, color: pen.c, down: true }; };
-cv.onpointermove = (e) => { const [x, y] = at(e); if (!pen) { brush = { x, y, color: sim.pc[(y | 0) * GW + (x | 0)] || 0, down: false }; return; } if (pen.c) sim.rub(pen.x, pen.y, x, y, pen.c); pen.x = x; pen.y = y; brush = { x, y, color: pen.c, down: true }; };
+cv.onpointerdown = (e) => { const [x, y] = at(e); cv.setPointerCapture(e.pointerId); pen = { x, y }; brush = { x, y, down: true }; };
+cv.onpointermove = (e) => { const [x, y] = at(e); brush = { x, y, down: !!pen }; if (pen) { sim.rub(pen.x, pen.y, x, y); pen = { x, y }; } };
 cv.onpointerup = cv.onpointercancel = () => { pen = null; brush = null; }; cv.onpointerleave = () => { if (!pen) brush = null; };
 let last = 0, was = 0, acc = 0, avg = 16, k = 0; const fps = document.getElementById('fps'); 
 if (still) { for (let i = 0; i < 9; i++) frame((+Q.get('t') || 2) + i / 60); window.ready = true; }

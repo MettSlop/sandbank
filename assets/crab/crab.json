@@ -1,0 +1,13 @@
+{
+ "w": 360,
+ "h": 320,
+ "anims": {
+  "idle": {
+   "file": "idle.webp",
+   "frames": 42,
+   "cols": 6,
+   "fps": 12,
+   "loop": true
+  }
+ }
+}

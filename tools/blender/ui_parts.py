@@ -158,14 +158,6 @@ def seamless(f):  # fade the picture into itself, half a tile on, so it repeats 
     a = np.asarray(Image.open(f).convert('RGBA')).astype(float); w = a.shape[1]; k = np.clip(1.5 - abs(np.arange(w) + .5 - w / 2) / w * 4, 0, 1)[None, :, None]; k = k * k * (3 - 2 * k)
     Image.fromarray((a * k + np.roll(a, w // 2, 1) * (1 - k)).round().astype('uint8')).save(f, quality=90)
 
-def shelf():      # the same counter from higher up: room on top for the buckets
-    start(4.8, 8, persp=((0, -26, 15.01), (0, 0, 0), 8)); light('SUN', (-5, -14, 9), energy=1.8, color='#ffe9c8', size=.3); b = smooth_brass(); en = gloss('#FFF0D6', .3)
-    c, s = math.cos(math.radians(30)), math.sin(math.radians(30)); z0 = (4 - 2.1) / c - 2.4 * s / c  # front edge sits 2.1 units under the top of the picture
-    top = mat('marble', '#2b5a63', .3, coat=.35, vary=.2)
-    box((20, 8, .3), (0, 1.6, z0), .09, top); box((20, .16, .14), (0, -2.38, z0 - .22), .05, b); box((20, .12, .07), (0, -2.3, z0 - .4), .03, b); box((20, .3, .16), (0, -2.26, z0 - .78), .05, b); box((20, 1, 12), (0, -1.65, z0 - 6.2), .02, en)
-    for i in range(-10, 11): bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=.215, depth=12, location=(i * .48 + .24, -2.16, z0 - 6.75)); put(bpy.context.object, en)
-    seamless(render('assets/ui/shelf.webp'))
-
 # --- paper (numpy, seamless) ---------------------------------------------------------------------
 def paper():
     import numpy as np
@@ -176,5 +168,5 @@ def paper():
     im = np.clip((np.array([255, 243, 220]) / 255)[None, None] * (1 + v + fib)[..., None], 0, 1); Image.fromarray((im * 255).astype('uint8')).save(os.path.join(ROOT, 'assets/ui/paper.webp'), quality=82)
 
 ALL = dict(plate=plate, sign=sign, **{'btn-coral': lambda: button('btn-coral', '#F2573C'), 'btn-sea': lambda: button('btn-sea', '#1A7F8E'), 'btn-cream': lambda: button('btn-cream', '#FFF5E4')},
-           slot=slot, bar=bar, slats=slats, chain=chain, knob=knob, porthole=porthole, wheel=wheel, bell=bell, stamp=stamp, book=book, cover=cover, counter=counter, shelf=shelf, paper=paper)
+           slot=slot, bar=bar, slats=slats, chain=chain, knob=knob, porthole=porthole, wheel=wheel, bell=bell, stamp=stamp, book=book, cover=cover, counter=counter, paper=paper)
 for k in sys.argv[1:] or ALL: ALL[k]()

@@ -3,15 +3,15 @@
 //   hide (share of queued buckets that keep their colour secret), chain (buckets that open only when others are full).
 // wet: share of the front picture the tide has reached. things: treasures, or [type, behind which picture]. mask: brass in front of the picture.
 export const LEVELS = []; let world = 0;
-const L = (title, [docks, size, mess], more = {}) => {
-  const n = LEVELS.length % 12 + 1, { deep = 2, hide = 0, chain = 0, ...rest } = more, no = String(n).padStart(2, '0');
-  LEVELS.push({ world, n, title, pics: ['front', 'behind', 'deep'].slice(0, deep).map(k => `${no}-${k}`), deal: { docks, size, mess, hide, chain }, ...rest });
+const L = (title, [belt, size, mix], more = {}) => {
+  const n = LEVELS.length % 12 + 1, { deep = 2, hide = 0, chain = 0, speed = 1, far = 0, ...rest } = more, no = String(n).padStart(2, '0');
+  LEVELS.push({ world, n, title, pics: ['front', 'behind', 'deep'].slice(0, deep).map(k => `${no}-${k}`), deal: { belt, size, mix, hide, chain, speed, far }, ...rest });
 };
 const pegs = (...xyr) => xyr.map(p => ['peg', ...p]), rod = (...a) => ['rod', ...a];
 
 // ---------------------------------------------------------------- Beach: rub, then look behind, then find things
 L('First Deposit', [4, 11, 0], { deep: 1, tip: 'Rub the sand away. It finds its own bucket.' });
-L('Small Change', [4, 9, 0], { deep: 1, tip: 'A stroke keeps to the colour it started on.' });
+L('Small Change', [4, 9, 0], { deep: 1, tip: 'Dig from below. Sand only comes loose at an open edge.' });
 L('Petty Cash', [3, 8, .1], { deep: 1, tip: 'No bucket yet? Then the sand waits on the counter.' });
 L('Second Mortgage', [4, 11, .2], { tip: 'There is another picture behind this one.' });
 L('Low Tide, High Interest', [4, 10, .2]);
@@ -80,4 +80,4 @@ L('Eclipse Clause', [3, 10, .8], { deep: 3, hide: .6, chain: 2, mask: [['peg', 6
 L('The Big Withdrawal', [3, 10, .85], { deep: 3, hide: .4, chain: 3, mask: pegs([30, 100, 5], [90, 100, 5]), things: ['gem', ['bar', 2], ['bar', 2]] });
 
 // Endless: the pictures keep coming, with smaller buckets and more secrets.
-export const endless = (w, seed = 1) => ({ world: w, n: 0, title: 'Overtime', endless: true, seed, pics: [], deal: { docks: 4, size: 9, mess: .25 } });
+export const endless = (w, seed = 1) => ({ world: w, n: 0, title: 'Overtime', endless: true, seed, pics: [], deal: { belt: 5, size: 9, mix: .1 } });

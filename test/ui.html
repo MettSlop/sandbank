@@ -1,9 +1,9 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sandbank screens</title>
-<!-- Every screen with made-up data. Alone: an overview. ?s=<screen> shows one of them, clickable. Options: &world=0-4 &done=0-60 &docks=3-4 &pics=1-3 &run (buckets fill by themselves) &danger=0..1 &still (no animations) &safe (phone with a notch) -->
+<!-- Every screen with made-up data. Alone: an overview. ?s=<screen> shows one of them, clickable. Options: &world=0-4 &done=0-60 &pics=1-3 &run (the belt runs and fills) &speed (grains a second) &tricks (chained, hidden) &danger=0..1 &still (no animations) &safe (phone with a notch) -->
 <base href="../">
 <body>
 <script type="module">
-const Q = new URLSearchParams(location.search), SHOTS = { 'first visit': 's=title&done=0', title: 's=title', 'how it works': 's=howto', books: 's=map', 'locked book': 's=map&leaf=3', 'night deposit': 's=map&leaf=5', play: 's=play', 'four buckets, filling': 's=play&world=1&docks=4&run', 'chained, hidden': 's=play&world=2&docks=4&tricks', 'aiming': 's=play&world=3&arm=pinch&pics=3', won: 's=won', 'won, three pictures': 's=won&pics=3&stars=2&world=3', 'won, one star': 's=won&stars=1&pics=1&world=4', lost: 's=lost', 'lost again': 's=lost&rescued', 'night over': 's=lost&night', pause: 's=pause', shutter: 's=shutter' };
+const Q = new URLSearchParams(location.search), SHOTS = { 'first visit': 's=title&done=0', title: 's=title', 'how it works': 's=howto', books: 's=map', 'locked book': 's=map&leaf=3', 'night deposit': 's=map&leaf=5', play: 's=play', 'belt running': 's=play&world=1&run', 'chained, hidden': 's=play&world=2&run&tricks', 'aiming': 's=play&world=3&arm=pinch&pics=3', won: 's=won', 'won, three pictures': 's=won&pics=3&stars=2&world=3', 'won, one star': 's=won&stars=1&pics=1&world=4', lost: 's=lost', 'lost again': 's=lost&rescued', 'night over': 's=lost&night', pause: 's=pause', shutter: 's=shutter' };
 if (!Q.has('s')) {
   document.body.style.cssText = 'margin:0;padding:20px;background:#3b3348;color:#fff3dc;font:600 14px system-ui;display:flex;flex-wrap:wrap;gap:22px';
   for (const [name, q] of Object.entries(SHOTS)) { const f = document.createElement('figure'); f.style.margin = 0; f.innerHTML = `<a href="test/ui.html?${q}" style="color:inherit">${name}</a><div style="width:260px;height:563px;margin-top:6px;overflow:hidden;border-radius:14px"><iframe loading="lazy" src="test/ui.html?${q}" style="border:0;width:390px;height:844px;transform:scale(.6667);transform-origin:0 0"></iframe></div>`; document.body.append(f); }
@@ -16,10 +16,12 @@ if (!Q.has('s')) {
   const { save } = await import('../src/save.js'), { UI } = await import('../src/ui.js'), { WORLDS, CELL, COLS, GW, GH } = await import('../src/data.js');
   const real = localStorage.getItem('sandbank'), done = +(Q.get('done') ?? 17), w = +Q.get('world') || 0;
   save.data = { stars: Array.from({ length: done }, (_, i) => [3, 2, 3, 1, 3, 3, 2][i % 7]), best: Array(done).fill(5000), night: [4210, 980], marks: { how: 1, offline: 1 }, last: Math.max(0, done - 1) }; if (real) localStorage.setItem('sandbank', real); else localStorage.removeItem('sandbank'); // leave the player's own progress alone
-  let run; const log = n => (...a) => console.log(n, ...a), night = Q.has('night');
-  const q = (...c) => c.map(([color, need = 900, o = {}]) => ({ color, need, ...o })), D = [{ color: 1, need: 900, have: 560, queue: q([2], [1], [4]) }, { color: 3, need: 1100, have: 1000, queue: q([5], [6, 800, { hidden: true }]) }, { color: 2, need: 900, have: 90, chained: Q.has('tricks') && 2, queue: q([3], [4]) }, { color: 6, need: 700, have: 300, queue: q([4, 500, { hidden: true }], [1]) }].slice(0, +Q.get('docks') || 3);
-  const game = window.game = { index: night ? -1 : w * 12 + 6, level: { world: w, n: 7, title: 'Trickle-Down Economics', pics: ['06-front', '06-behind', '06-deep'].slice(0, +Q.get('pics') || 2), tip: 'Rub one colour at a time.', endless: night }, state: 'play', score: 3480, stars: +(Q.get('stars') || 3), rescued: Q.has('rescued'), danger: +Q.get('danger') || .1, charge: { pinch: .62, tilt: 1, swap: .3 }, total: 122880, left: 76000, full: 14, shownPics: 4,
-    things: Q.has('plain') ? [] : [{ type: 'coin', need: 2, have: 1 }, { type: 'key', need: 1, have: 1 }].slice(0, +Q.get('things') || 2), docks: D };
+  const log = n => (...a) => console.log(n, ...a), night = Q.has('night');
+  // a pretend belt: a bucket every GAP grains, going round and round
+  const GAP = 60, FROM = -34, TO = FROM + GAP * 6, tricks = Q.has('tricks'), R = (() => { let r = 7; return n => (r = r * 16807 % 2147483647) % n; })(); let ids = 0;
+  const some = (c, i) => ({ color: c, need: 2600 + R(5) * 500, have: 0, chained: tricks && i % 5 === 2 ? 2 : 0, hidden: tricks && i % 4 === 3 }), next = [3, 1, 2, 5, 6, 4, 1, 3, 2, 6, 5, 4, 2, 1].map(some), belt = [1, 3, 2, 6, 4].map((c, i) => ({ id: ++ids, ...some(c, tricks && i === 2 ? 2 : 0), hidden: false, x: FROM + GAP * (5 - i) })); [.55, .92, .1, .35, 0].forEach((f, i) => belt[i].have = belt[i].need * f | 0);
+  const game = window.game = { index: night ? -1 : w * 12 + 6, level: { world: w, n: 7, title: 'Trickle-Down Economics', pics: ['06-front', '06-behind', '06-deep'].slice(0, +Q.get('pics') || 2), tip: 'Rub the sand away. It finds its own bucket.', endless: night }, state: 'play', score: 3480, stars: +(Q.get('stars') || 3), rescued: Q.has('rescued'), danger: +Q.get('danger') || .1, charge: { pinch: .62, tilt: 1, swap: .3 }, total: 122880, left: 76000, full: 14, shownPics: 4,
+    things: Q.has('plain') ? [] : [{ type: 'coin', need: 2, have: 1 }, { type: 'key', need: 1, have: 1 }].slice(0, +Q.get('things') || 2), belt, next, speed: +Q.get('speed') || 32 };
   const ui = window.ui = new UI({ play: i => { log('play')(i); game.index = i; game.level = { ...game.level, world: Math.floor(i / 12), n: i % 12 + 1 }; go('play'); }, endless: log('endless'), tool: id => { log('tool')(id); document.body.dataset.tool = id; document.querySelectorAll('.tool').forEach(t => t.classList.toggle('armed', t.dataset.tool === id)); ui.toast('Tap the colour Pinch should take.'); }, retry: () => go('play'), next: () => go('play'), second: () => go('play'), home: () => go('title'), map: () => go('map'), pause: () => go('pause'), resume: () => go('play') });
   
   async function vault() { // a sand picture, flat; the real renderer is at work in test/sand.html
@@ -31,9 +33,13 @@ if (!Q.has('s')) {
   async function go(s) { if (s === 'howto' && !ui.screen) ui.show('title'); if (s === 'howto') return ui.howto(); if (over.includes(s) && ui.screen !== 'play') { ui.show('play', game); await vault(); } if (s !== 'play') ui.show(s, game); }
   const s = Q.get('s'); if (s === 'shutter') { await go('title'); setTimeout(() => ui.start(19), 200); } else await go(s);
   if (Q.has('leaf')) ui.turn(+Q.get('leaf')); if (Q.get('arm')) ui.h.tool(Q.get('arm')); 
-  if (Q.has('run')) { // buckets fill up, leave, swap round
-    let i = 0, t = 0; run = setInterval(() => { if (ui.screen !== 'play') return; const d = game.docks[i]; if (t-- > 0) { ui.hud(game); return; } if (d.have < d.need) { d.have = Math.min(d.need, d.have + 22); game.left = Math.max(0, game.left - 22); game.score += 2; if (d.have >= d.need) t = 20; } else { const n = d.queue.shift(); if (n) { game.docks[i] = { ...n, hidden: false, have: 0, queue: d.queue }; d.queue.push({ color: 1 + Math.random() * 6 | 0, need: 900 }); } i = (i + 1) % game.docks.length; } ui.hud(game); }, 16);
-    window.swap = () => { game.docks = game.docks.map(({ queue, color, need }) => { const [n, ...r] = queue; return { ...n, have: 0, queue: [...r, { color, need }] }; }); }; }
+  let last = 0; const tick = dt => { // buckets roll by, catch sand, leave, come round again
+    for (const b of belt) { b.x += game.speed * dt; if (b.x > TO) b.x -= TO - FROM; if (!b.chained && b.x > 10 && b.x < GW - 10 && (b.x / 34 | 0) % 2) b.have = Math.min(b.need, b.have + 700 * dt); }
+    for (const b of belt.filter(b => b.have >= b.need)) { belt.splice(belt.indexOf(b), 1); game.full++; game.score += 120; game.left = Math.max(0, game.left - b.need); for (const o of [...belt, ...next]) if (o.chained) { o.chained--; break; } }
+    if (next.length && belt.length < 6 && belt.every(b => Math.abs(b.x - FROM) >= GAP * .7 && Math.abs(b.x - TO) >= GAP * .7)) { belt.push({ id: ++ids, ...next.shift(), hidden: false, x: FROM }); next.push(some(1 + R(6), R(20))); }
+  };
+  window.step = (n = 1) => { for (let i = 0; i < n; i++) { tick(1 / 60); ui.hud(game); } };
+  if (Q.has('run')) requestAnimationFrame(function f(now) { requestAnimationFrame(f); const dt = Math.min(.05, (now - last) / 1000); last = now; if (ui.screen === 'play') { tick(dt); ui.hud(game); } });
   document.body.dataset.ready = 1;
 }
 </script>

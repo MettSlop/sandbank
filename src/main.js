@@ -48,7 +48,8 @@ stage.addEventListener('pointermove', e => {
   if (f) { const all = e.getCoalescedEvents?.() || []; for (const q of all.length ? all : [e]) f.path.push(spot(q)); Object.assign(f, f.path.at(-1)); brush = f; }
   else if (e.pointerType === 'mouse' && game && !paused) brush = { ...spot(e), down: false };
 });
-const up = e => { const f = fingers.get(e.pointerId); if (!f) return; f.gone = true; if (brush === f) brush = null; };
+// A lifted finger still finishes its last bit of path, but nothing that comes after counts as the same stroke.
+const up = e => { const f = fingers.get(e.pointerId); if (!f) return; f.gone = true; fingers.delete(e.pointerId); fingers.set(f, f); if (brush === f) brush = null; };
 addEventListener('pointerup', up); addEventListener('pointercancel', up); stage.addEventListener('pointerleave', e => { if (!fingers.has(e.pointerId)) brush = null; });
 function lift() { fingers.clear(); brush = null; }
 // Once per tick, so it takes the same amount on every phone. Holding still keeps nibbling.
@@ -78,6 +79,7 @@ function snatch(x, y, take) {
 
 // ---- what happens in the vault ----
 const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+let nopes = 0;
 function events() {
   const r = canvas.getBoundingClientRect(), k = r.width / GW, sand = WORLDS[world].sand, tones = c => sand[c - 1] ?? ['#777', '#aaa', '#ddd'];
   for (const e of game.sim.events.splice(0)) {
@@ -85,6 +87,11 @@ function events() {
     if (e.t === 'rub') { if (Math.random() < .5) fx.spark(x + (Math.random() - .5) * 24 * k, y + (Math.random() - .5) * 24 * k, tones(e.color)[1 + (Math.random() * 2 | 0)], .25); }
     else if (e.t === 'pour') { const m = ui.mouth?.(e.id ?? e.dock); if (m) fx.pour(x, r.bottom, m, tones(e.color), e.n); }
     else if (e.t === 'full') { const m = ui.mouth?.(e.id ?? e.dock); if (m) { for (let i = 0; i < 22; i++) fx.spark(m.x + (Math.random() - .5) * m.w, m.y, tones(e.color)[2], .8); ui.float('Paid in', m.x, m.y - 14, tones(e.color)[2]); } crab.play('cheer'); }
+    else if (e.t === 'nope') { // packed sand: a dry little puff, and the first few times a word on where to start
+      for (let i = 0; i < 5; i++) fx.spark(x + (Math.random() - .5) * 20 * k, y + (Math.random() - .5) * 20 * k, '#e9dcc3', .2);
+      if (fingers.size && nopes++ < 3) ui.float('Dig from an open edge', x, y - 18, '#fff3d6');
+    }
+    else if (e.t === 'break') { shake = Math.max(shake, Math.min(.9, .25 + e.n / 5000)); fx.dust?.(x, y, 60 * k, '#e9dcc3'); }
     else if (e.t === 'shown') { crab.play('cheer'); }
     else if (e.t === 'got') { const i = (game.things || []).findIndex(g => g.type === e.type), el = document.querySelectorAll('#goals .thing')[i] ?? $('#goals'); fx.send(art[e.type], { x, y }, center(el), THINGS[e.type].w * k, () => el.animate?.([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 260 })); crab.play('cheer'); }
   }

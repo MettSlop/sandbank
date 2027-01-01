@@ -29,7 +29,7 @@ export const THINGS = {
 };
 
 export const TOOLS = {
-  pinch: { name: 'Pinch', text: 'Tap a colour. Pinch takes the whole patch to its buckets.', cost: 14400 },
+  pinch: { name: 'Pinch', text: 'Tap a colour. Pinch lifts the whole patch out, from anywhere.', cost: 14400 },
   tilt: { name: 'Tilt', text: 'Tips everything on the counter into the right buckets.', cost: 10400 },
-  swap: { name: 'Swap', text: 'Sends the buckets to the back of the queue.', cost: 5200 },
+  swap: { name: 'Swap', text: 'Trades the buckets on the belt for the next ones in line.', cost: 5200 },
 };

@@ -232,7 +232,7 @@ def wedge(r0, r1, a0, a1, z0, z1, m, bevel=.012):
 def landing_pad():
     br = dusty(brass(), .25); cream = [dusty(mat('padcream%d' % i, c, .42, coat=.35, bump=.12, bump_scale=9, vary=.06), .52) for i, c in enumerate(('#EBDDC0', '#DCCBAA'))]
     teal, coral, dark = dusty(mat('padteal', '#1B6672', .4, coat=.4, vary=.12), .5), dusty(mat('padcoral', '#DE5A42', .45, coat=.3, vary=.1), .42), mat('groove', '#3A3340', .9)
-    bulb = mat('bulb', '#FFC46B', .3, emit=14); R = PAD_R
+    bulb = mat('bulb', '#FFAE48', .3, emit=6); R = PAD_R
     with group((PAD[0], PAD[1], 0)):
         lathe([(.001, PAD_Z - .03), (R - .04, PAD_Z - .03), (R - .04, -.2)], m=dark)
         lathe([(R - .05, PAD_Z - .05), (R + .005, PAD_Z - .05), (R + .03, PAD_Z - .07), (R + .03, -.02), (R + .06, -.05), (R + .06, -.3)], m=cream[1], seg=160)
@@ -249,9 +249,15 @@ def landing_pad():
             a = (k + .125) / 12 * math.tau + math.pi / 48; p = (math.cos(a) * .915 * R, math.sin(a) * .915 * R)
             lathe([(.085, z - .01), (.085, z + .018), (.07, z + .032), (.055, z + .034), (.055, z)], (*p, 0), br, 32); ball((*p, z + .03), .052, bulb)
 
+def lamplight():
+    """A lit porthole: pale in the middle, deep orange at the rim."""
+    m = bpy.data.materials.new('lamplight'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']; b.inputs['Base Color'].default_value = lin('#5A2A10'); b.inputs['Roughness'].default_value = .15
+    v = n.new('ShaderNodeVectorMath'); v.operation = 'LENGTH'; l.new(n.new('ShaderNodeTexCoord').outputs['Object'], v.inputs[0]); r = n.new('ShaderNodeValToRGB'); e = r.color_ramp.elements
+    e[0].position, e[0].color = .01, lin('#FFC766'); e[1].position, e[1].color = .10, lin('#8A2C04'); x = e.new(.055); x.color = lin('#F5820F'); l.new(v.outputs['Value'], r.inputs[0]); l.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 2.6; return m
+
 def lander():
     foil = mat('foil', '#F2AE3A', .17, 1, bump=.25, bump_scale=30); br, cream = brass(), enamel('#F6E8CC'); teal = mat('safe', '#17707C', .28, coat=1, bump=.05, bump_scale=7, vary=.07)
-    dark, steel, coral = mat('dark', '#2B2138', .5), mat('nozzle', '#7A5A48', .32, 1, vary=.25), mat('coral', '#F2644B', .35, coat=.6); warm = mat('warm', '#FFB65A', .5, emit=7)
+    dark, steel, coral = mat('dark', '#2B2138', .5), mat('nozzle', '#7A5A48', .32, 1, vary=.25), mat('coral', '#E8472C', .35, coat=.6); warm = lamplight()
     inner = mat('inner', '#C98A4A', .7)
     with group(spot(LANDER, -.02), (0, 0, LANDER_YAW), LANDER_S):
         foil_drum(1.02, .92, 1.50, foil)
@@ -308,7 +314,7 @@ def lander():
             with group((0, 0, 0), (0, 0, a)): turn(lathe([(.001, .0), (.10, .0)], (0, -.55, T + .175), warm, 32), *OUT); turn(lathe([(.095 + .022 * math.cos(t), .004 + .022 * math.sin(t)) for t in np.linspace(0, math.tau, 13)], (0, -.55, T + .175), br, 40), *OUT)
         lathe([(.62, T + .385), (.64, T + .40), (.62, T + .425)] + [(.57 * math.cos(t), T + .43 + .40 * math.sin(t)) for t in np.linspace(0, 1.48, 18)] + [(.05, T + .83), (.05, T + .87), (.085, T + .88), (.085, T + .91), (.05, T + .935), (.001, T + .94)], m=br)
         # aerials
-        rod([(.66, .45, T - .05), (.66, .45, T + .95)], .014, br); ball((.66, .45, T + .98), .05, mat('beacon', '#FF6A4A', .3, emit=6)); lathe([(.05, 0), (.05, .07), (.02, .1)], (.66, .45, T - .01), br, 24)
+        rod([(.66, .45, T - .05), (.66, .45, T + .95)], .014, br); ball((.66, .45, T + .98), .05, mat('beacon', '#FF3A1C', .3, emit=1.1)); lathe([(.05, 0), (.05, .07), (.02, .1)], (.66, .45, T - .01), br, 24)
         rod([(-.62, .2, T - .03), (-.62, .2, T + .42)], .026, br); ball((-.62, .2, T + .42), .05, br)
         with group((-.64, .16, T + .48), (math.radians(-52), 0, math.radians(-50))):
             lathe([(r, .55 * r * r) for r in np.linspace(.01, .36, 14)] + [(.375, .078), (.365, .066)] + [(r, .55 * r * r - .018) for r in np.linspace(.35, .01, 10)], m=cream); rod([(0, 0, 0), (0, 0, .25)], .01, br); ball((0, 0, .26), .032, coral)
@@ -389,10 +395,10 @@ def rocks(m):
         r = 1 + .32 * perlin(v[:, 0] * 1.3 + k * 9, v[:, 1] * 1.3 + v[:, 2] * 1.7, k) + .14 * perlin(v[:, 0] * 3 + v[:, 2] * 2, v[:, 1] * 3 + k, k + 9) + .05 * perlin(v[:, 0] * 8 + v[:, 2] * 5, v[:, 1] * 8 + k, k + 19)
         for _ in range(5): c = rng.normal(size=3); c /= np.linalg.norm(c); r = np.minimum(r, .78 / np.maximum(v @ c, .05))      # a few broken faces
         v *= r[:, None] * [1, .85, .68]; me.vertices.foreach_set('co', v.ravel()); me.attributes.new('tone', 'FLOAT', 'POINT').data.foreach_set('value', np.full(len(v), .32, np.float32)); put(o, m); me.update(); shapes.append(me); bpy.data.objects.remove(o)
-    big = [(.02, .80, .30), (.065, .825, .13), (.985, .79, .34), (.945, .815, .12), (.72, .60, .28), (.745, .607, .14), (.40, .60, .22), (.30, .645, .14), (.16, .97, .13), (.86, .965, .15), (.895, .975, .07), (.60, .575, .4), (.90, .60, .35), (.06, .655, .25)]
+    big = [(-.005, .845, .30), (.045, .865, .12), (.985, .79, .34), (.945, .815, .12), (.72, .60, .28), (.745, .607, .14), (.40, .60, .22), (.30, .645, .14), (.16, .97, .13), (.86, .965, .15), (.895, .975, .07), (.60, .575, .4), (.90, .60, .35), (.06, .655, .25)]
     spots = [(*at(x, y), r) for x, y, r in big]; paths = np.array([(x, y) for w in WALKS for x, y, _ in w])
     while len(spots) < 1500:
-        x, d = at(rng.uniform(-.05, 1.05), rng.uniform(.51, 1.04)); r = min(.008 * (1 - rng.random()) ** -.62, .09) * (.7 + d / 20)
+        x, d = at(rng.uniform(-.05, 1.05), rng.uniform(.53, 1.04)); r = min(.008 * (1 - rng.random()) ** -.62, .09) * (.7 + d / 20)
         if np.hypot(x - PAD[0], d - PAD[1]) > PAD_R + .12 and np.min(np.hypot(paths[:, 0] - x, paths[:, 1] - d)) > .27 + r and perlin(np.array(x / 1.7), np.array(d / 1.7), 77) > rng.uniform(-.7, .5): spots.append((x, d, r))
     z = ground(np.array([s[0] for s in spots]), np.array([s[1] for s in spots]), False)
     for (x, y, r), h in zip(spots, z): o = bpy.data.objects.new('rock', shapes[rng.integers(7)]); bpy.context.collection.objects.link(o); o.location = (x, y, h + r * .22); o.scale = (r, r, r); o.rotation_euler = (rng.normal(0, .25), rng.normal(0, .25), rng.uniform(0, 6.3))
@@ -407,10 +413,10 @@ def shoot(path, region=None):
 
 def planet():
     """The blue planet, rendered on its own so the lens keeps it sharp."""
-    px = int(SIZE * PLANET[2] * 2 * 1.02 * 2); s = scene(px, px, 96, True, exposure=.1)
+    px = int(SIZE * PLANET[2] * 2 * 1.02 * 2); s = scene(px, px, 96, True, exposure=.35)
     if not FINAL: s.render.resolution_percentage = 50
     camera((0, -10, 0), (0, 0, 0), ortho=2.04); light('SUN', (0, 0, 0), -(SUN + Vector((0, -.10, .12))), 5.2, '#FFF3E2', .01)
-    w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = lin('#26356B'); w.node_tree.nodes['Background'].inputs[1].default_value = .05
+    w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = lin('#2A4488'); w.node_tree.nodes['Background'].inputs[1].default_value = .16
     m = bpy.data.materials.new('planet'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']; tc = n.new('ShaderNodeTexCoord').outputs['Object']
     def noise(scale, detail, dist, rough=.55, vec=tc, off=0):
         t = n.new('ShaderNodeTexNoise'); t.noise_dimensions = '4D'; i = t.inputs; i['W'].default_value = off; i['Scale'].default_value = scale; i['Detail'].default_value = detail; i['Distortion'].default_value = dist; i['Roughness'].default_value = rough; l.new(vec, i['Vector']); return t.outputs[0]
@@ -423,21 +429,22 @@ def planet():
         x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'
         for s_, v in ((x.inputs[0], f), (x.inputs[6], a), (x.inputs[7], b_)): l.new(v, s_) if hasattr(v, 'links') else setattr(s_, 'default_value', lin(v))
         return x.outputs[2]
-    land = noise(1.25, 12, .35, .58, off=3.4); col = ramp(land, (.0, '#0A2F6E'), (.44, '#0F4C93'), (.515, '#1C8DB8'), (.535, '#6CC7C4'), (.545, '#D9BE85'), (.57, '#8C9A55'), (.64, '#4E7A48'), (.74, '#A98A5C'))
-    st = n.new('ShaderNodeMapping'); st.inputs['Scale'].default_value = (.8, .8, 1.9); st.inputs['Rotation'].default_value = (.3, .35, 0); l.new(tc, st.inputs[0])
-    cloud = ramp(noise(1.9, 13, 1.1, .62, st.outputs[0], 1.7), (.50, '#000000'), (.60, '#777777'), (.72, '#FFFFFF')); col = mix(cloud, col, '#FFFFFF')
+    land = noise(1.25, 12, .35, .58, off=3.4); col = ramp(land, (.0, '#0A2F6E'), (.44, '#0F4C93'), (.515, '#1C8DB8'), (.535, '#6CC7C4'), (.545, '#D9BE85'), (.565, '#8FA552'), (.63, '#3F7F4A'), (.74, '#B08F5A'))
+    st = n.new('ShaderNodeMapping'); st.inputs['Scale'].default_value = (1, 1, 1.55); st.inputs['Rotation'].default_value = (.3, .35, 0); l.new(tc, st.inputs[0])
+    cloud = ramp(noise(1.55, 14, .55, .64, st.outputs[0], 5.2), (.47, '#000000'), (.56, '#8A8A8A'), (.66, '#FFFFFF')); col = mix(cloud, col, '#FFFFFF')
     lw = n.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; air = ramp(lw.outputs[1], (.25, '#101010'), (.75, '#606060'), (1, '#F4F4F4')); col = mix(air, col, '#7FCBFF')
     l.new(col, b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5; b.inputs['Specular IOR Level'].default_value = .35
     bu = n.new('ShaderNodeBump'); bu.inputs['Distance'].default_value = .02; bu.inputs['Strength'].default_value = .5; l.new(cloud, bu.inputs['Height']); l.new(bu.outputs[0], b.inputs['Normal'])
     o = lathe([(max(1e-4, math.sin(t)), -math.cos(t)) for t in np.linspace(0, math.pi, 181)], m=m, seg=360); o.rotation_euler = (.35, .41, 1.2); return shoot('/tmp/sandbank-test/moon-planet.tmp.png')
 
 def moon():
-    s = scene(SIZE, SIZE, int(os.environ.get('SAMPLES', 200)), True); s.cycles.adaptive_threshold = .012; s.cycles.max_bounces = 7
+    s = scene(SIZE, SIZE, int(os.environ.get('SAMPLES', 96)), True); s.cycles.adaptive_threshold = .02; s.cycles.max_bounces = 7
     cam = camera((0, 0, EYE), (0, 10, EYE), LENS, fstop=1.6, focus=10.6); cam.data.shift_y = HORIZON - .5
     sky('#0B1030', '#1A1838', '#3A3440', .36)
     light('SUN', (0, 0, 0), -SUN, 6.3, '#FFE6C4', .012)
     planetshine = light('AREA', (6, 30, 26), (0, 10, 0), 1900, '#5F9BFF', 16); planetshine.visible_camera = False
     soft = light('AREA', (-14, 2, 9), (-2, 11, 1), 190, '#8E8BFF', 9); soft.visible_camera = False
+    gleam = light('AREA', (-7.5, 3, 10), (-3, 12, 2.5), 700, '#FFD7A0', 7); gleam.visible_camera = gleam.visible_diffuse = False            # only the metal sees this one
     d = dust_material(); terrain(d); rocks(d); landing_pad(); lander(); deck_chair(); parasol(); castle(d)
     os.makedirs('/tmp/sandbank-test', exist_ok=True); return shoot('/tmp/sandbank-test/moon-main.tmp.png', CROP)
 

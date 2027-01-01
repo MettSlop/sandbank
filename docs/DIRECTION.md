@@ -10,6 +10,11 @@ roll in, the others come round again. Whatever finds no bucket piles up, and if 
 where, and is its bucket coming? Swiping wildly feels wonderful, but from level 3 or so you have to watch the belt.
 It should be a real challenge: losing happens, and it's always clear why.
 
+**Real physics:** the picture is solid, packed sand, in the same plane as the loose sand. Nothing ever falls through untouched sand. So you dig from
+below: only grains that touch open space can be rubbed loose, and a stroke that starts at an open edge eats its way in at full width. A part that
+has lost all hold (no wall, no top, no rest of the picture) breaks off, drops and bursts. Loose sand lies on ledges and slides off slopes.
+Which colour hangs low, what's above it and what comes down with it: that is the puzzle.
+
 Only the front picture can be rubbed. When about 90% of it is gone the rest crumbles by itself and the next picture lights up, whole.
 
 Everything is original: own name, characters, look, levels, jokes. Nothing borrowed from an existing game.

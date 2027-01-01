@@ -12,11 +12,6 @@ const THING = { coin: () => coin('#e9b94c', '#ffd978'), pearl: () => svg(100, 10
   key: () => svg(84, 156, '<g fill="none" stroke="url(#g)" stroke-width="14"><circle cx="42" cy="34" r="24"/><path d="M42 58v90M42 108h26M42 134h20"/></g>'), gem: () => svg(120, 108, '<path d="M30 6h60l26 34-56 62L4 40z" fill="#3fd0c0" stroke="#0e6d66" stroke-width="5"/><path d="M4 40h112M30 6l30 96L90 6" stroke="#0e6d66" stroke-width="3" fill="none"/>') };
 const TOOL = { pinch: '<path d="M34 92V62Q10 40 26 10q20 6 20 28M66 92V62q24-22 8-52-20 6-20 28" fill="#f2644b" stroke="#8e2517" stroke-width="5" stroke-linejoin="round"/>', tilt: '<rect x="28" y="20" width="44" height="60" rx="6" transform="rotate(16 50 50)" fill="#2a2140" stroke="url(#g)" stroke-width="8"/><path d="M8 78q8 14 24 16" fill="none" stroke="#1e7f8c" stroke-width="7" stroke-linecap="round"/>', swap: '<path d="M18 46q6-30 36-28M82 54q-6 30-36 28" fill="none" stroke="#1e7f8c" stroke-width="10" stroke-linecap="round"/><path d="M50 4l20 15-20 15zM50 96L30 81l20-15z" fill="#1e7f8c"/>' };
 
-// a bucket, 400 x 440, as described in docks.js
-const BODY = 'M36 88L74 404q4 24 126 24t126-24L364 88q-60 26-164 26T36 88z', HOLE = 'M136 176h128q24 0 22 24l-10 128q-2 24-26 24H150q-24 0-26-24l-10-128q-2-24 22-24z';
-const BUCKET = { bucket: () => svg(400, 440, `<path d="${BODY}${HOLE}" fill-rule="evenodd" fill="url(#w)"/><path d="${HOLE}" fill="none" stroke="url(#g)" stroke-width="12"/><path d="M132 190q-6 60 4 130" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".45" fill="none"/><path d="M28 84q0 34 172 34t172-34" fill="none" stroke="url(#g)" stroke-width="17" stroke-linecap="round"/>`, '<linearGradient id="w"><stop stop-color="#cfc6c0"/><stop offset=".25" stop-color="#fff"/><stop offset=".6" stop-color="#f4eeea"/><stop offset="1" stop-color="#a89c9c"/></linearGradient>'),
-  'bucket-back': () => svg(400, 440, `<path d="M40 86Q60-20 200-20T360 86" fill="none" stroke="url(#g)" stroke-width="11" transform="translate(0 26)"/><path d="${BODY}" fill="#1d1a2b"/><ellipse cx="200" cy="84" rx="170" ry="30" fill="#2b2440" stroke="#8a5a16" stroke-width="8"/>`),
-  'bucket-lid': () => svg(400, 440, '<ellipse cx="200" cy="88" rx="184" ry="38" fill="#8a5a16"/><ellipse cx="200" cy="78" rx="184" ry="38" fill="url(#g)"/><ellipse cx="200" cy="72" rx="150" ry="27" fill="#fff3dc"/><circle cx="200" cy="58" r="17" fill="#f2644b"/>') };
 // a made-up sand picture, GW x PH values as in src/pics.js
 export function scene(name = '') {
   const W = 120, H = 128, out = new Uint8Array(GW * PH), s = [...name].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), col = i => (s >> i * 3) % 6, sky = col(0), sea = (sky + 1 + col(1) % 5) % 6, sun = [0, 1, 2, 3, 4, 5].find(c => c !== sky && c !== sea && c >= col(2) % 4) ?? 5, X = 30 + s % 60, Y = 30 + (s >> 5) % 20, star = s % 2;
@@ -29,7 +24,6 @@ export function standin(path) { // a picture as data URL, or null
   if (dir === 'worlds') return world(name);
   if (dir === 'crab') return name.startsWith('claw') ? claw : crab;
   if (name.startsWith('frame-')) return frame(name.slice(6));
-  if (BUCKET[name]) return BUCKET[name]();
   if (THING[name]) return THING[name]();
   if (name.startsWith('tool-')) return svg(100, 100, TOOL[name.slice(5)] || '');
   return { 'star-on': svg(100, 100, `<path d="${STAR}" fill="url(#g)" stroke="#7a5014" stroke-width="5" stroke-linejoin="round"/>`), 'star-off': svg(100, 100, `<path d="${STAR}" fill="#3a2f52" stroke="#a78a63" stroke-width="5" stroke-linejoin="round"/>`),

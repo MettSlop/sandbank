@@ -71,7 +71,11 @@ def shot(path, size, pad=2, halo=.5, crop=True, stretch=.06, post=None):
     im.save(out, **({'quality': 92, 'method': 6} if out.endswith('.webp') else {})); print(f'RENDERED {out} {im.size} in {time.time() - t:.0f}s', flush=True)
 
 # ---------------------------------------------------------------- materials
-def gold(rough=.2): return mat('gold', '#F6C450', rough, 1, bump=.06, bump_scale=9, vary=.05)
+def gold(rough=.4): return mat('gold', '#F4C254', max(rough, .4), 1, bump=.06, bump_scale=9, vary=.05)          # satin, never a mirror
+def soft(name, c, rough=.6):
+    """Matte paint or plastic: the house style for everything near the picture."""
+    m = mat(name, c, rough, bump=.05, bump_scale=30); m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .25; return m
+def enamel(c=CREAM): return soft('enamel' + c, c, .5)
 def grains(name, tones, scale=60):
     """Real sand: every grain its own shade and its own little bump."""
     m = bpy.data.materials.new('grains-' + name); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']; b.inputs['Roughness'].default_value = .75
@@ -145,7 +149,7 @@ def coin():
     group(o, (-13, 9, 0)); shot('assets/vault/coin.webp', (192, 192), 4)
 
 def pearl():
-    stage(448, 448, 2.15, env=1); m = mat('pearl', '#F7E6E2', .2, 0, coat=1, sss=.2); n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']
+    stage(448, 448, 2.15, env=1); m = mat('pearl', '#F7E6E2', .36, 0, coat=.25, sss=.2); n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']
     lw, rp = n.new('ShaderNodeLayerWeight'), n.new('ShaderNodeValToRGB'); lw.inputs[0].default_value = .5; l.new(lw.outputs[1], rp.inputs[0]); e = rp.color_ramp.elements
     e[0].position, e[0].color = 0, lin('#fff6ec'); e[1].position, e[1].color = 1, lin('#6f5fc0')
     for p, c in ((.16, '#ffe3dc'), (.32, '#ffb3cf'), (.5, '#c9a6f2'), (.68, '#86c9f0'), (.84, '#7fe3cf')): e.new(p).color = lin(c)
@@ -163,7 +167,7 @@ def bar():
     group(s, (-math.degrees(tilt), 0, 0), (0, .52, .535)); group(o + [s[0].parent], (27, 0, 0)); shot('assets/vault/bar.webp', (312, 168), 4)
 
 def key():
-    stage(400, 640, 2.75); g = gold(.2); en = mat('enamel-key', SEA, .15, coat=1)
+    stage(400, 640, 2.75); g = gold(.2); en = enamel('#2A8C98')
     bow = [(.68 * math.sin(a) * (1 + .0 * math.cos(3 * a)), .62 * math.cos(a)) for a in [i / 120 * math.tau for i in range(120)]]
     o = [shape([bow, circle(.25, 0, .02)], .34, .09, g), shape([circle(.52), circle(.34, 0, .01)], .36, .02, en)]
     for p in o: p.location.y = .68
@@ -189,9 +193,9 @@ def shell():
         k = L('#ffe3bd') * (1 - s) + L('#ff7a63') * s; band = .5 + .5 * math.sin(s * 26 + .6 * math.sin(t * 9)); k = k * (1 - .35 * band * s) + L('#e0455a') * .35 * band * s
         k = k * (1 - .5 * w) + L('#ffe9d2') * .5 * w; k = k * (.55 + .45 * min(1, w * 1.6 + .1)); k[3] = 1; cs.append(k)
     at.data.foreach_set('color', np.array(cs, np.float32).ravel()); o = bpy.data.objects.new('shell', me); bpy.context.collection.objects.link(o)
-    m = mat('shell', '#ffffff', .28, coat=.7, sss=.08, bump=.1, bump_scale=18); a = m.node_tree.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'c'; m.node_tree.links.new(a.outputs[0], m.node_tree.nodes['Principled BSDF'].inputs['Base Color']); put(o, m)
+    m = mat('shell', '#ffffff', .6, sss=.08, bump=.1, bump_scale=18); a = m.node_tree.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'c'; m.node_tree.links.new(a.outputs[0], m.node_tree.nodes['Principled BSDF'].inputs['Base Color']); put(o, m)
     k = o.modifiers.new('t', 'SOLIDIFY'); k.thickness = .05; k.offset = -1
-    h = shape([[(-.5, -.66), (-.44, -1.0), (-.2, -1.06), (.2, -1.06), (.44, -1.0), (.5, -.66), (0, -.5)]], .22, .07, mat('hinge', '#ffb59a', .3, coat=.7, vary=.1), .06)
+    h = shape([[(-.5, -.66), (-.44, -1.0), (-.2, -1.06), (.2, -1.06), (.44, -1.0), (.5, -.66), (0, -.5)]], .22, .07, mat('hinge', '#ffb59a', .6, vary=.1), .06)
     group([o, h], (-8, 8, 0)); shot('assets/vault/shell.webp', (264, 240), 4)
 
 def gem():
@@ -211,9 +215,9 @@ def gem():
         d = q.normal.dot(Vector((-.45, .7, .55)).normalized()); h = .5 + .5 * d + rng.uniform(-.16, .16) - (.16 if q.normal.z > .97 else 0); h = max(0, min(1, h)); a, c_ = np.array(lin('#6a0644')), np.array(lin('#ff9cca')); mid = np.array(lin('#e6156e'))
         cs.append(a + (mid - a) * h * 2 if h < .5 else mid + (c_ - mid) * (h - .5) * 2)
     at.data.foreach_set('color', np.array(cs, np.float32).ravel()); an = nt.nodes.new('ShaderNodeAttribute'); an.attribute_name = 'tone'
-    sk = nt.nodes.new('ShaderNodeBsdfPrincipled'); L.new(an.outputs['Color'], sk.inputs['Base Color']); L.new(an.outputs['Color'], sk.inputs['Emission Color']); sk.inputs['Emission Strength'].default_value = .25; sk.inputs['Roughness'].default_value = .08
-    mx = nt.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value = .36; L.new(b.outputs[0], mx.inputs[1]); L.new(sk.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], out.inputs[0])
-    put(o, m, False); o.data.materials.append(mat('edge', '#ffc2de', .1, coat=1, emit=.25)); k = o.modifiers.new('b', 'BEVEL'); k.width = .011; k.segments = 1; k.material = 1; k.limit_method = 'ANGLE'; k.angle_limit = .1
+    sk = nt.nodes.new('ShaderNodeBsdfPrincipled'); L.new(an.outputs['Color'], sk.inputs['Base Color']); L.new(an.outputs['Color'], sk.inputs['Emission Color']); sk.inputs['Emission Strength'].default_value = .25; sk.inputs['Roughness'].default_value = .4
+    mx = nt.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value = .6; L.new(b.outputs[0], mx.inputs[1]); L.new(sk.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], out.inputs[0])
+    put(o, m, False); o.data.materials.append(mat('edge', '#ffb3d4', .5, emit=.1)); k = o.modifiers.new('b', 'BEVEL'); k.width = .011; k.segments = 1; k.material = 1; k.limit_method = 'ANGLE'; k.angle_limit = .1
     group([o], (-12, 10, 0)); shot('assets/vault/gem.webp', (240, 216), 4)
 
 # ---------------------------------------------------------------- icons
@@ -254,8 +258,8 @@ def facet(outline, top, rim, m, c=(0, 0)):
 def tool_pinch():
     """Pinch's own claw (from crab.py), cuff and all, with a lump of sand in it."""
     import crab as C; from types import SimpleNamespace
-    stage(512, 512, 2.6, exposure=-.4); sk = C.skin(); ((pv, pf, pc), (dv, df, dc)), hinge = C.claw_parts(); o = [C.mesh('palm', pv, pf, pc, sk), C.mesh('finger', dv, df, dc, sk)]; o[1].matrix_world = C.M(hinge, (0, -.55, 0))
-    for c, z in zip(C.Pinch.cuff(SimpleNamespace(cloth=mat('linen', '#FFF6E6', .75, sheen=.3), brass=gold())), (-.2, -.1)):
+    stage(512, 512, 2.6, exposure=-.4); sk = C.skin(rough=.55); sk.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 0; ((pv, pf, pc), (dv, df, dc)), hinge = C.claw_parts(); o = [C.mesh('palm', pv, pf, pc, sk), C.mesh('finger', dv, df, dc, sk)]; o[1].matrix_world = C.M(hinge, (0, -.55, 0))
+    for c, z in zip(C.Pinch.cuff(SimpleNamespace(cloth=mat('linen', '#FFF6E6', .75, sheen=.3), brass=soft('button', SEA))), (-.2, -.1)):
         c.location = (0, 0, z) if z < -.15 else (.03, -.19, z); c.scale = (1.15,) * 3; c.rotation_euler = (0, 0, 0) if z < -.15 else (math.pi / 2, 0, 0); o.append(c)
     e = group(o, (-90, 0, 0), scale=1.35); gr = grains('sun', SANDS['sun'], 15); gr.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .35; b = ball(.3, (-.08, 1.62, .05), gr, (1, .95, .9)); group([e, b], (-8, 12, -10)); shot('assets/ui/tool-pinch.webp', (320, 320), 6)
 
@@ -283,19 +287,18 @@ def pane(outline, z, depth=.05, bevel=.03, m=None):
     return shape([outline], depth, bevel, g, z) if outline else g
 
 def tool_tilt():
-    stage(512, 512, 3.1); g = gold(); a = 20; sq = lambda k: [(-k, -k), (k, -k), (k, k), (-k, k)]; ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
-    o = [shape([fillet(sq(.92), .24), fillet(sq(.70), .1)], .5, .07, g), shape([fillet(sq(.78), .1)], .08, .02, mat('dark', '#3a2c5e', .6, emit=.25), -.2)]
-    lv = lambda x, h: max(-.72, min(.72, h + x * sa / ca))                     # the sand stays level while the vault leans
-    top = [(x / 20 * .72, lv(x / 20 * .72, .12) + .035 * math.sin(x * .45 + 1)) for x in range(-20, 21)]; sd = shape([[(-.72, -.72), (.72, -.72)] + top[::-1]], .34, .03, None, .06)
-    m = strata([(-.42, SANDS['sea']), (-.1, SANDS['coral']), (2, SANDS['sun'])], 17, .03, 4, -sa / ca, .05, .5); put(sd, m, False); o += [sd, pane(fillet(sq(.7), .1), .26)]
-    group(o, (-10, 8, -a), (0, .28, 0)); w = badge(arrow(1.42, .28, 220, 320, .34, 2.3, True), .05, .065, .26, enamel(CREAM)); group(w, (-10, 8, 0), (0, .3, .1)); shot('assets/ui/tool-tilt.webp', (320, 320), 6)
-
-def blocks(cells, s, m, gap=.0):
-    return [box((s * .97, s * .97, s * .8), (x * s, y * s, 0), s * .16, m) for x, y in cells]
+    """The vault, leaning: a plain cream frame, the sand in it stays level."""
+    stage(512, 512, 3.1, env=.7, sun=1.9); a = 20; sq = lambda k: [(-k, -k), (k, -k), (k, k), (-k, k)]; ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+    o = [shape([fillet(sq(.95), .3), fillet(sq(.68), .12)], .5, .11, soft('frame', CREAM), seg=8), shape([fillet(sq(.8), .1)], .08, .02, mat('dark', '#4a3f6b', .8, emit=.15), -.2)]
+    lv = lambda x, h: max(-.72, min(.72, h + x * sa / ca)); top = [(x / 20 * .72, lv(x / 20 * .72, .14) + .035 * math.sin(x * .45 + 1)) for x in range(-20, 21)]; sd = shape([[(-.72, -.72), (.72, -.72)] + top[::-1]], .34, .03, None, .06)
+    put(sd, strata([(-.40, SANDS['sea']), (-.06, SANDS['coral']), (2, SANDS['sun'])], 15, .03, 4, -sa / ca, .05, .4), False); group(o + [sd], (-10, 8, -a), (0, .28, 0))
+    group([shape([fillet(arrow(1.44, .27, 220, 320, .36, 2.5, True), .07)], .26, .09, soft('arrow', '#2A8C98'), seg=8)], (-10, 8, 0), (0, .3, .1)); shot('assets/ui/tool-tilt.webp', (320, 320), 6, .35)
 
 def tool_swap():
-    stage(512, 512, 2.75, exposure=-.2); o = badge(arrow(.92, .34, 192, 20, .5, 2.3), .06, .07, .3, enamel(CORAL)) + badge(arrow(.92, .34, 12, -160, .5, 2.3), .06, .07, .3, enamel('#2A9DAD'))
-    o += blocks([(-.5, -.5), (.5, -.5), (-.5, .5)], .44, grains('violet', SANDS['violet'], 15)); group(o, (-12, 10, 0)); shot('assets/ui/tool-swap.webp', (320, 320), 6)
+    """Two arrows round a little bucket."""
+    stage(512, 512, 2.75, env=.7, sun=1.9); ar = soft('arrow', '#2A8C98'); group([shape([fillet(arrow(.98, .27, a, b, .5, 2.5), .07)], .28, .1, ar, seg=8) for a, b in ((196, 22), (16, -158))], (-10, 8, 0))
+    co, cr = soft('coral', '#F2593F'), soft('cream', CREAM); body = turn_([(1e-3, 0), (.60, 0), (.68, .03), (.71, .1), (.92, 1.3), (.84, 1.3), (.66, .2), (1e-3, .2)], co); rim = turn_([(.93 + .12 * math.cos(a), 1.33 + .12 * math.sin(a)) for a in [i / 20 * math.tau for i in range(20)] + [0]], co, 60)
+    bail = rod([(1.07 * math.cos(a), .66 * math.sin(a), 1.3 + .84 * math.sin(a)) for a in [math.pi * i / 20 for i in range(21)]], .085, cr); e = group([body, rim, bail], (-90 + 20, 0, 0), (0, -.44, 0), .47); shot('assets/ui/tool-swap.webp', (320, 320), 6, .35)
 
 def star(on):
     stage(448, 448, 2.3); g = gold(.22) if on else mat('dull', '#a78a63', .38, 1, bump=.1, vary=.1); P = starpts(1, .55)
@@ -316,7 +319,7 @@ def medal(kind):
     group(o, (-12, 9, 0)); shot(f'assets/ui/medal-{kind}.webp', (320, 320), 5)
 
 def lock_parts():
-    g = gold(); st = mat('steel', '#dfe3ea', .2, 1, bump=.05)
+    g = gold(); st = soft('steel', '#8a86a0')
     bd = [(-.85, -1.1), (.85, -1.1), (.85, .2), (-.85, .2)]; o = [shape([fillet(bd, .3)], .7, .12, g), shape([fillet(bd, .3, .15)], .7, .05, enamel(CREAM), .05)]
     o += [rod([(-.5, 0, 0), (-.5, .5, 0), (-.35, .9, 0), (0, 1.07, 0), (.35, .9, 0), (.5, .5, 0), (.5, 0, 0)], .17, st)]
     o += [lathe([(0, .0), (.33, .0), (.36, .03), (.33, .06), (0, .06)], (0, -.42, .38), g), shape([arc(.13, -60, 240, 24, 0, .07) + [(-.13, -.24), (.13, -.24)]], .08, .01, mat('hole', '#1a1226', .6), 0)]; o[-1].location = (0, -.43, .42)
@@ -331,25 +334,25 @@ def bucket(W=400):
     Stack: back x colour, sand, bucket x colour (body half see-through), lid x colour or chain. tint = where and how strongly the colour goes."""
     import json
     s = stage(W, W, 3, 64, env=.55, sun=1.5); HT, TILT = 1.55, 20; R = lambda z: .70 + .28 * z / HT; rr = .115; zr = HT
-    def matte(n, c, rough=.62): m = mat(n, c, rough, bump=.05, bump_scale=30); m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .22; return m
-    pla, cre = matte('plastic', '#dcdcdc'), matte('handle', '#FFEFD0')
+    matte = soft
+    pla, cre = matte('plastic', '#dcdcdc'), matte('handle', '#FFF1D8')
     def scallop(x, z):                                                         # the one bit of decoration: an embossed shell, 0..1
-        u, v = x / .36, (z - .70) / .36; r_ = np.hypot(u, v + .85); a = np.arctan2(u, v + .85); lim = 1.72 * (1 - .32 * (a / .9) ** 2) + .07 * np.abs(np.cos(a * 5.2)); st = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
-        fan = st((lim - r_) / .16) * st((.86 - np.abs(a)) / .12) * st((r_ - .12) / .1); foot = st((.30 - np.abs(u)) / .1) * st((.17 - np.abs(v + .80)) / .1); return np.maximum(fan * (.62 + .38 * np.abs(np.cos(a * 5.2)) ** .7), foot * .8)
+        u, v = x / .44, (z - .70) / .42; r_ = np.hypot(u, v + .85); a = np.arctan2(u, v + .85); lim = 1.72 * (1 - .32 * (a / .9) ** 2) + .10 * np.abs(np.cos(a * 9)); st = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
+        fan = st((lim - r_) / .16) * st((.86 - np.abs(a)) / .12) * st((r_ - .12) / .1); foot = st((.30 - np.abs(u)) / .1) * st((.17 - np.abs(v + .80)) / .1); return np.maximum(fan * (.30 + .70 * np.abs(np.cos(a * 9)) ** .8), foot * .8)
     def wall(a0, a1, rad, zs, emb=0, n=420):
         a = np.linspace(a0, a1, n); A, Z = np.meshgrid(a, zs); Q = rad(Z); X = Q * np.sin(A); Q = Q + (emb * scallop(X, Z) if emb else 0); v = np.stack([Q * np.sin(A), -Q * np.cos(A), Z], -1).reshape(-1, 3); k = len(zs)
         me = bpy.data.meshes.new('wall'); me.from_pydata(v.tolist(), [], [(i * n + q, i * n + q + 1, (i + 1) * n + q + 1, (i + 1) * n + q) for i in range(k - 1) for q in range(n - 1)]); o = bpy.data.objects.new('wall', me); bpy.context.collection.objects.link(o); return put(o, pla)
     def ring(a0, a1, n=160): return rod([((R(zr) + .02) * math.sin(a), -(R(zr) + .02) * math.cos(a), zr) for a in np.linspace(a0, a1, n)], rr, pla)
     edge = .09; outer = lambda z: R(z) - edge * (1 - np.sqrt(np.clip(1 - np.clip((edge - z) / edge, 0, 1) ** 2, 0, 1)))    # rounded foot
     zs = np.concatenate([np.linspace(0, edge, 12), np.linspace(edge, HT, 170)[1:]]); hp = math.pi / 2
-    body = wall(-hp - .02, hp + .02, outer, zs, .05); inside = wall(hp, 3 * hp, lambda z: R(z) - .045, np.linspace(.05, HT, 60), 0, 200); floor = lathe([(1e-3, .05), (R(0) - .03, .05)], m=pla); under = lathe([(1e-3, .0), (R(0) - edge, .0)], m=pla)
+    body = wall(-hp - .02, hp + .02, outer, zs, .06); inside = wall(hp, 3 * hp, lambda z: R(z) - .045, np.linspace(.05, HT, 60), 0, 200); floor = lathe([(1e-3, .05), (R(0) - .03, .05)], m=pla); under = lathe([(1e-3, .0), (R(0) - edge, .0)], m=pla)
     rim, rim_all = ring(-hp - .02, hp + .02), ring(0, math.tau)
     lean = math.radians(38); hr = R(zr) + rr + .05; arcp = lambda a: (hr * math.cos(a), hr * .95 * math.sin(a) * math.sin(lean), zr - .03 + hr * .95 * math.sin(a) * math.cos(lean))
     handle = rod([arcp(math.radians(180 * i / 24)) for i in range(25)], .078, cre); lugs = [ball(.135, (k * (hr - .01), -.02, zr - .03), cre, (.62, 1, 1)) for k in (-1, 1)]
     lz = zr + rr; Rr = R(zr) + .02 + rr; lid = [turn_(pts, pla) for pts in ([(1e-3, lz + .05), (Rr - .30, lz + .05), (Rr - .25, lz + .035), (Rr - .2, lz + .035), (Rr - .15, lz + .075), (Rr - .03, lz + .075), (Rr + .03, lz + .05), (Rr + .05, lz), (Rr + .05, lz - .13), (Rr + .03, lz - .16), (Rr - .02, lz - .16), (1e-3, lz - .1)],)]
     # chain: one fat strand hanging across, a plain padlock on it
     sl, key_ = matte('slate', '#6a6480', .7), matte('keyhole', '#3a3350', .8); lnk = []
-    P = [Vector(((R(z) + .10) * math.sin(a), -(R(z) + .10) * math.cos(a), z)) for a, z in [(q, 1.18 - .42 * math.cos(q * .86) ** 2) for q in np.linspace(-1.95, 1.95, 401)]]; L = [0]
+    P = [Vector(((R(z) + .10) * math.sin(a), -(R(z) + .10) * math.cos(a), z)) for a, z in [(q, 1.27 - .20 * math.cos(q * .86) ** 2) for q in np.linspace(-1.95, 1.95, 401)]]; L = [0]
     for a, c in zip(P, P[1:]): L.append(L[-1] + (c - a).length)
     n = round(L[-1] / .27)
     for k in range(n + 1):
@@ -358,7 +361,7 @@ def bucket(W=400):
         for q, p_ in zip(sp.points, pts): q.co = (*p_, 1)
         lnk.append(mesh(cu, sl, angle=70))
     bd = [(-.36, -.30), (.36, -.30), (.36, .28), (-.36, .28)]; lk = [shape([fillet(bd, .12)], .26, .09, cre), rod([(-.2, .2, 0), (-.2, .42, 0), (-.13, .56, 0), (0, .61, 0), (.13, .56, 0), (.2, .42, 0), (.2, .2, 0)], .065, sl), shape([arc(.07, -60, 240, 20, 0, .05) + [(-.065, -.13), (.065, -.13)]], .04, .008, key_, .13)]
-    e = group(lk, (90, 0, 0), (0, -1.03, .47)); chain = lnk + lk
+    e = group(lk, (90, 0, 0), (0, -1.05, .76), .86); chain = lnk + lk
     everything = [body, inside, floor, under, rim, rim_all, handle] + lugs + lid + chain; top = group([o for o in everything if o.parent is None] + [e], (-90 + TILT, 0, 0))
     for o in lid + chain: o.hide_render = True
     lo, hi = bounds(); lo[1] -= .03; w, h = (hi - lo) * 1.05; c = s.camera; c.location.x, c.location.y = (lo + hi) / 2; H = round(W * h / w / 2) * 2; c.data.ortho_scale = max(w, h); s.render.resolution_x, s.render.resolution_y = W, H; s.render.resolution_percentage = 200 if FINAL else 100
@@ -380,17 +383,55 @@ def bucket(W=400):
     def times(im, a): q = np.asarray(im, float).copy(); q[..., 3] = 255 * a; return Image.fromarray(q.round().astype(np.uint8), 'RGBA')
     def save(im, n): im = im.resize((W, H), Image.LANCZOS) if im.size != (W, H) else im; im.save(f'{out}/{n}' + ('.webp' if FINAL else '.png'), **(dict(quality=92, method=6) if FINAL else {})); return im
     def halo(im, k, v): a = im.getchannel('A').filter(ImageFilter.GaussianBlur(k * K)).point(lambda q: min(255, int(q * 1.6 * v))); b = Image.new('RGBA', im.size, (40, 28, 46, 0)); b.putalpha(a); return Image.alpha_composite(b, im)
-    F, top_ = grey(layer([body, rim, under], lit=[inside, floor, rim_all, handle] + lugs)); F = times(F, values({body: (.50, .92), rim: (1, 1), under: (.95, .95)})); F = Image.alpha_composite(F, layer(lugs, lit=[body, rim]))
-    B, _ = grey(layer([inside, floor, rim_all], lit=[body, handle]), top_, .8); B = halo(Image.alpha_composite(B, layer([handle], hold=[rim_all, inside], lit=lugs)), 2, .35)
-    T = values({body: (.72, .86), rim: (1, 1), under: (.86, .86), inside: (.72, .72), floor: (.72, .72), rim_all: (1, 1)}, hold=lugs); T = times(Image.new('RGBA', F.size, (255, 255, 255, 255)), T)
+    F, top_ = grey(layer([body, rim, under], lit=[inside, floor]), None, .5); F = times(F, values({body: (.46, .92), rim: (1, 1), under: (.95, .95)})); F = Image.alpha_composite(F, layer(lugs, hold=[body, rim]))
+    B, _ = grey(layer([inside, floor, rim_all], lit=[body]), top_, .6); B = halo(Image.alpha_composite(B, layer([handle], hold=[rim_all, inside], lit=lugs)), 2, .35)
+    T = values({body: (.52, .80), rim: (1, 1), under: (.86, .86), inside: (.52, .52), floor: (.52, .52), rim_all: (1, 1)}, hold=lugs); T = times(Image.new('RGBA', F.size, (255, 255, 255, 255)), T)
     Ld, _ = grey(layer(lid, lit=[body, rim])); C_ = halo(layer(chain, hold=[body, rim, rim_all, inside]), 2.5, .4)
     for n, im in (('bucket', F), ('bucket-back', B), ('bucket-tint', T), ('bucket-lid', halo(Ld, 2, .3)), ('bucket-chain', C_)): save(im, n)
     px = lambda *v: (lambda q: (round((q.x - c.location.x) / c.data.ortho_scale * max(W, H) + W / 2), round(H / 2 - (q.y - c.location.y) / c.data.ortho_scale * max(W, H))))(top.matrix_world @ Vector(v))
     bow = lambda z, r_, d=1: [px(r_ * math.sin(a), -r_ * math.cos(a), z) for a in np.linspace(-hp, hp, 13)[::d]]; poly = bow(.06, R(.06) - .03) + bow(HT - .06, R(HT) - .03, -1); xs, ys = zip(*poly); ml, mr_ = px(-(R(zr) + .02 - rr), 0, zr + .05), px(R(zr) + .02 - rr, 0, zr + .05)
-    json.dump(dict(v=2, w=W, h=H, window=[min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)], mouth=[ml[0], ml[1], mr_[0] - ml[0]], poly=poly), open(f'{out}/bucket.json', 'w')); print('RENDERED', open(f'{out}/bucket.json').read(), flush=True)
+    json.dump(dict(v=2, w=W, h=H, window=[min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)], mouth=[ml[0], ml[1], mr_[0] - ml[0]], poly=poly, lock=[*px(0, -1.05, .75), round(.5 * W / (w / 1))]), open(f'{out}/bucket.json', 'w')); print('RENDERED', open(f'{out}/bucket.json').read(), flush=True)
 
 def turn_(pts, m, angle=35):
     o = weld(lathe(pts, seg=192)); put(o, m); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle)); return o
+
+# ---------------------------------------------------------------- the belt the buckets ride on
+def planks(tone, k, rough=.78):
+    """Dry painted or bare wood, grain along local Y; k picks another piece of the tree."""
+    m = mat(f'wood{k}', tone, rough, bump=.35, bump_scale=9, vary=.10); n, l = m.node_tree.nodes, m.node_tree.links; m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .2; mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1.6, .14, 1.6); mp.inputs['Location'].default_value = (k * 7.3, k * 3.1, 0)
+    tc = next(x for x in n if x.type == 'TEX_COORD'); l.new(tc.outputs['Object'], mp.inputs[0]); [l.new(mp.outputs[0], x.inputs['Vector']) for x in n if x.type == 'TEX_NOISE']; return m
+
+def tile(path, h, objs, tilt, U=64, W=512, up=0):
+    """Render wider than needed and keep the middle W pixels: everything repeats every W/U units, lit only from infinitely far away, so the ends meet."""
+    s = bpy.context.scene; [setattr(o.data, 'color', lin('#fff1dc')[:3]) for o in s.objects if o.type == 'LIGHT']; [bpy.data.objects.remove(o) for o in list(s.objects) if o.type == 'LIGHT' and o.data.type == 'AREA']; group(objs, (-90 + tilt, 0, 0)); k = 2 if FINAL else 1
+    s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = (W + 128) * k, h * k, 100; s.camera.data.ortho_scale = (W + 128) / U; s.camera.location.y = up; out = os.path.join(ROOT, path) if FINAL else '/tmp/sandbank-test/things/' + os.path.basename(path).replace('.webp', '.png')
+    t = time.time(); s.render.filepath = tmp = f'/tmp/sandbank-test/tile.{os.getpid()}.png'; bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(tmp).convert('RGB').resize((W + 128, h), Image.LANCZOS), float); os.remove(tmp)
+    f = np.linspace(0, 1, 64)[None, :, None]; f = f * f * (3 - 2 * f); q = a[:, 64:W + 64].copy(); q[:, -64:] = q[:, -64:] * (1 - f) + a[:, :64] * f; im = Image.fromarray(q.round().astype(np.uint8))   # the margin on the left fades into the right end
+    im.save(out, **(dict(quality=92, method=6) if FINAL else {})); print(f'RENDERED {out} {im.size} in {time.time() - t:.0f}s', flush=True)
+
+def belt():
+    """A boardwalk that moves: eight dark driftwood slats on rubber."""
+    stage(640, 90, 10, 96, env=.6, sun=1.9); tones = ['#54494c', '#4a4044', '#5d5154', '#50464a', '#473d42', '#584d50', '#4d4347', '#63575a']; mats = [planks(c, k) for k, c in enumerate(tones)]; nail = mat('nail', '#2c2529', .8); D = 3.5
+    o = [box((48, D, .2), (0, 0, -.16), 0, mat('rubber', '#2a2430', .85))]
+    for i in range(-16, 16):
+        o += [box((.9, D, .2), (i + .5, 0, 0), .06, mats[i % 8])] + [ball(.045, (i + .5 + x, y, .1), nail, (1, 1.6, .5)) for x in (-.27, .27) for y in (-D / 2 + .32, D / 2 - .45)]
+    tile('assets/ui/belt.webp', 90, o, 20, up=-.05)
+
+def belt_rail():
+    """Two cream boards with a shadowy gap between them for the rollers."""
+    stage(640, 110, 10, 96, env=.6, sun=1.9); m = [planks('#F8F3EA', 11), planks('#F3EDE2', 12)]; o = [box((48, .2, 4), (0, .5, 0), 0, mat('gap', '#5f5a7c', .9))]
+    for i in range(-6, 6):
+        for z, h in ((.50, .48), (-.69, .36)):
+            b = box((.5, 3.985, h), (i * 4 + 2, 0, z), .07, m[i % 2]); b.rotation_euler = (0, 0, math.pi / 2); o.append(b)
+    tile('assets/ui/belt-rail.webp', 110, o, 20, up=-.05)
+
+def belt_wheel():
+    """A roller painted like a beach parasol. Lit straight from the front, because the game turns the picture."""
+    s = stage(320, 320, 2.3, 64, env=.0, sun=0); [bpy.data.objects.remove(o) for o in list(s.objects) if o.type == 'LIGHT']; s.world.node_tree.nodes['Background'].inputs[0].default_value = (1, .97, .92, 1); [s.world.node_tree.links.remove(l) for l in list(s.world.node_tree.nodes['Background'].inputs[0].links)]; s.world.node_tree.nodes['Background'].inputs[1].default_value = .55
+    light('SUN', (0, 0, 10), energy=1.5, color='#fff4e2', size=math.radians(50)); cr, sea, dk = (mat(a, b, .7) for a, b in (('wcream', '#F6E8CB'), ('wsea', '#5E9EA3'), ('whub', '#4a3f4c')))
+    o = [turn_([(1e-3, 0), (.74, 0), (.78, .06), (.86, .1), (.95, .08), (1, 0), (.98, -.1), (.9, -.15)], cr)]
+    o += [shape([fillet(arc(.74, a + 1, a + 44, 8) + [(.1 * math.cos(math.radians(a + 22)), .1 * math.sin(math.radians(a + 22)))], .03)], .08, .02, sea, .0) for a in (0, 90, 180, 270)]
+    o += [turn_([(1e-3, .12), (.1, .115), (.17, .08), (.19, .0)], dk)]; group(o); shot('assets/ui/belt-wheel.webp', (120, 120), 2, .25)
 
 # ---------------------------------------------------------------- the sign
 def glyphs(word, H, x0=0, y0=0, gap=0):
@@ -467,6 +508,6 @@ def icon():
     s.camera.data.ortho_scale = 5.3; s.camera.location.x, s.camera.location.y = .09, .1; shot('app/mask-512.png', (512, 512), 0, 0, False, post=lambda im: im.convert('RGB'))
 
 ITEMS = {'coin': coin, 'pearl': pearl, 'bar': bar, 'key': key, 'shell': shell, 'gem': gem, 'tool-pinch': tool_pinch, 'tool-tilt': tool_tilt, 'tool-swap': tool_swap, 'star-on': lambda: star(True), 'star-off': lambda: star(False),
-         'medal-open': lambda: medal('open'), 'medal-done': lambda: medal('done'), 'medal-locked': lambda: medal('locked'), 'lock': lock, 'bucket': bucket, 'logo': logo, 'icon': icon}
+         'medal-open': lambda: medal('open'), 'medal-done': lambda: medal('done'), 'medal-locked': lambda: medal('locked'), 'lock': lock, 'bucket': bucket, 'belt': belt, 'belt-rail': belt_rail, 'belt-wheel': belt_wheel, 'logo': logo, 'icon': icon}
 if __name__ == '__main__':
     for name in (sys.argv[1:] or ITEMS): ITEMS[name]()

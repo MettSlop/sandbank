@@ -285,14 +285,14 @@ def add_water(d0=10., L=25.):
     el[0].position, el[0].color = .2, (.05, .03, .17, 1); el[1].position, el[1].color = .95, (.10, .80, .88, 1); k = el.new(.5); k.color = (.02, .13, .25, 1)
     a, b = h.new('ShaderNodeBackground', rp.outputs[0], .36), h.new('ShaderNodeBackground', tex(h), 1.); h.t.links.new(h.new('ShaderNodeMixShader', h.new('ShaderNodeLightPath'), a, b), h.t.nodes['World Output'].inputs[0])
 
-def caustics(o, scale=26):
+def caustics(o, scale=38):
     """Dancing light net projected by a spot light."""
     d = o.data; d.use_nodes = True; h = N(d); e = next(x for x in h.t.nodes if x.type == 'EMISSION'); tc = h.t.nodes.new('ShaderNodeTexCoord'); s = h.t.nodes.new('ShaderNodeSeparateXYZ'); h.t.links.new(tc.outputs['Normal'], s.inputs[0])
     p = h.new('ShaderNodeCombineXYZ', h.m('DIVIDE', s.outputs[0], s.outputs[2]), h.m('DIVIDE', s.outputs[1], s.outputs[2])); nz = h.t.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = scale * .8; h.t.links.new(p, nz.inputs['Vector']); tot = None
     for k, sc in enumerate((scale, scale * 1.7)):
         q = h.new('ShaderNodeVectorMath', p, h.new('ShaderNodeVectorMath', nz.outputs[1], None, None, .9 / scale, operation='SCALE'), operation='ADD'); q = h.new('ShaderNodeVectorMath', q, (k * 3.3, k * 1.7, 0), operation='ADD'); vo = h.t.nodes.new('ShaderNodeTexVoronoi'); vo.feature = 'DISTANCE_TO_EDGE'; vo.inputs['Scale'].default_value = sc; h.t.links.new(q, vo.inputs['Vector'])
         l = h.m('POWER', h.remap(vo.outputs[0], 0., .26, 1., 0.), 2.2); tot = l if tot is None else h.m('ADD', tot, h.m('MULTIPLY', l, .6))
-    h.t.links.new(h.m('ADD', .30, h.m('MULTIPLY', tot, 2.1)), e.inputs[1])
+    h.t.links.new(h.m('ADD', .12, h.m('MULTIPLY', tot, 2.6)), e.inputs[1])
 
 # ---------- the scene ----------
 def height(x, y):
@@ -354,8 +354,8 @@ def build():
     s = scene(SIZE, SIZE, 160, look='AgX - Punchy'); r = s.render; r.resolution_percentage = int(os.environ.get('PCT', 100 if FINAL else 25)); bd = os.environ.get('CROP')
     if bd: r.use_border = True; r.border_min_x, r.border_max_y, r.border_max_x, r.border_min_y = [float(q) if k % 2 == 0 else 1 - float(q) for k, q in enumerate(bd.split(','))]
     c = bpy.data.cameras.new('cam'); o = bpy.data.objects.new('cam', c); bpy.context.collection.objects.link(o)
-    o.location = (0, 0, CZ); o.rotation_euler = (math.pi / 2, 0, 0); c.lens = LENS; c.shift_y = .1; c.clip_end = 900; s.camera = o; c.dof.use_dof = True; c.dof.focus_distance = 14; c.dof.aperture_fstop = .42; s.cycles.max_bounces = 4; s.cycles.transparent_max_bounces = 24; s.cycles.sample_clamp_indirect = 4; s.cycles.adaptive_threshold = .02
-    s.cycles.samples = 160 if FINAL else int(os.environ.get('SPP', 14)); r.use_persistent_data = False; R = np.random.default_rng(12)
+    o.location = (0, 0, CZ); o.rotation_euler = (math.pi / 2, 0, 0); c.lens = LENS; c.shift_y = .1; c.clip_end = 900; s.camera = o; c.dof.use_dof = True; c.dof.focus_distance = 14; c.dof.aperture_fstop = .42; s.cycles.max_bounces = 3; s.cycles.transparent_max_bounces = 24; s.cycles.sample_clamp_indirect = 4; s.cycles.adaptive_threshold = .05; s.cycles.adaptive_min_samples = 12
+    s.cycles.samples = int(os.environ.get('SPP', 48 if FINAL else 14)); r.use_persistent_data = False; R = np.random.default_rng(12)
     # materials
     M = dict(pink=coral('pink', '#8e1f5a', '#ff8fb8', .5, '#ff7fc0'), orange=coral('orange', '#b8351c', '#ffb066', .35, '#ff9a4a'), violet=coral('violet', '#3f2a9a', '#b99bff', .8, '#9d8bff'), teal=coral('tealc', '#0c6a70', '#8dffe6', 1.0, '#4dffd8'), yellow=coral('yellow', '#b97a12', '#ffe98a', .25, '#ffd960'), red=coral('red', '#8c1226', '#ff6a5a', .3, '#ff5a4a'), cream=coral('creamc', '#a87a68', '#fff0dc', .3, '#c8fff0'), blue=coral('bluec', '#12408f', '#6fd0ff', 1.1, '#4fc8ff'), lime=coral('lime', '#3a7a2a', '#d8ff8a', .5, '#b8ff6a'), magenta=coral('magenta', '#7a0f6e', '#ff6ae0', .8, '#ff5ae8'))
     kelpm = coral('kelp', '#1e4a2c', '#9fbf4a', .12, '#9fe070', bump=.2); rock = rockmat('rock'); cliffm = rockmat('cliffrock', '#62808c', '#223750', pinks=.65); sea = sandmat(); marble = stone('marble', '#efe6d6', '#8f8a90', .35); oldm = stone('oldmarble', '#cfd4cc', '#7d8a90', .75, .6)
@@ -459,8 +459,14 @@ def build():
     sm = bpy.data.materials.new('surface'); h = N(sm); w = h.noise(.22, 3, 1, 'Generated'); tc = h.new('ShaderNodeNewGeometry'); q = h.new('ShaderNodeVectorMath', h.new('ShaderNodeVectorMath', tc, (.10, .16, .1), operation='MULTIPLY'), None, operation='ADD'); nn = h.new('ShaderNodeTexNoise', q, None, 1.1, 4., .55); l = h.m('POWER', h.m('SUBTRACT', 1., h.m('ABSOLUTE', h.m('MULTIPLY', h.m('SUBTRACT', nn, .5), 4.5))), 5.); l = h.m('MAXIMUM', l, 0.); wd = h.new('ShaderNodeVectorMath', h.new('ShaderNodeVectorMath', h.new('ShaderNodeTexCoord', out=5), (SHAFT[0], 1.03, 0), operation='SUBTRACT'), (1.9, 3.4, 0), operation='MULTIPLY'); wl = h.new('ShaderNodeVectorMath', wd, out=1, operation='LENGTH'); mask = h.m('ADD', .03, h.m('EXPONENT', h.m('MULTIPLY', h.m('POWER', wl, 2.), -2.8)))
     h.t.links.new(h.new('ShaderNodeEmission', (.45, 1., .92, 1), h.m('MULTIPLY', h.m('ADD', .15, h.m('MULTIPLY', l, 6.5)), mask)), h.t.nodes['Material Output'].inputs[0]); q = mk((np.array([[-160., 20, 33], [160, 20, 33], [160, 260, 33], [-160, 260, 33]]), np.array([[0, 1, 2, 3]]), np.zeros(4)), sm, 'surface'); q.visible_shadow = q.visible_diffuse = q.visible_glossy = False
     # light
-    k = light('SPOT', (-16, 2, 62), (1, 17, 3), 470000, '#8defee', .12); k.data.spot_size = math.radians(70); k.data.spot_blend = .6; caustics(k)
-    light('AREA', (-8, 52, 44), (0, 16, 3), 17000, '#5feaff', 26); light('AREA', (-4, 2, 13), (0, 15, 1), 900, '#ffc4a8', 7); light('AREA', (15, 3, 8), (6, 15, 3), 750, '#ffb48a', 6); light('AREA', (-15, 5, 7), (-6, 15, 3), 750, '#ff86d8', 6); light('AREA', (-3, 12, 24), (4, 28, 14), 9000, '#d8fff4', 8)
+    k = light('SPOT', (-16, 2, 62), (1, 17, 3), 165000, '#8defee', .12); k.data.spot_size = math.radians(70); k.data.spot_blend = .6; caustics(k)
+    warm = [light(*q) for q in (('AREA', (-4, 2, 13), (0, 15, 1), 1400, '#ffc4a8', 7), ('AREA', (15, 3, 8), (6, 15, 3), 1700, '#ffb48a', 6), ('AREA', (-15, 5, 7), (-6, 15, 3), 1700, '#ff86d8', 6))]
+    light('AREA', (-8, 52, 44), (0, 16, 3), 40000, '#5feaff', 26); q = light('SPOT', (-5, 10, 27), (4.5, 27.5, 15), 66000, '#d8fff4', .8); q.data.spot_size = math.radians(42); q.data.spot_blend = .8
+    lc = bpy.data.collections.new('floor')              # the coloured lamps are for the reef, the floor stays teal
+    for o in s.objects:
+        if o.name.startswith(('seabed', 'drift')) or o.type == 'MESH' and o.data.materials and o.data.materials[0] == marble: lc.objects.link(o)
+    for q in lc.collection_objects: q.light_linking.link_state = 'EXCLUDE'
+    for o in warm: o.light_linking.receiver_collection = lc
     add_water(); bpy.data.orphans_purge()
     return s
 

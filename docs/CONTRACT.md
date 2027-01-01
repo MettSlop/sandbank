@@ -7,11 +7,11 @@ Grid: row 0 is the top, index = y * GW + x. All numbers come from `src/data.js`.
 `node tools/pics/build.mjs <world>` turns them into `assets/pics/<world>.json` = `{ name: { title, rle } }` and a preview; `unpack(rle)` in `src/pics.js` gives a Uint8Array of GW*PH:
 0 = bare, else `(color - 1) * 3 + tone + 1`, tone 0 dark, 1 main, 2 light. All three tones of a colour go in the same bucket.
 
-**src/sim.js** `class Sim` (no DOM). Loose sand, falling in front of the picture, typed arrays of GW*GH:
+**src/sim.js** `class Sim` (no DOM). Loose sand, in the same plane as the picture (packed picture grains are solid for it), typed arrays of GW*GH:
 `c` what it is, `v` 0-255 tone that travels with the grain (picture dark 0-79, main 80-175, light 176-255, random inside that), `f` glow, `w` wet. WALL for pegs, THING for treasures.
 The picture, GW*PH: `pc` colour you see (0 = rubbed through everything), `pv` its tone, `pd` which picture it belongs to (0 front, 1 behind, ...), `pw` 1 = still wet; `picDirty` true when changed (the renderer resets it).
 `things`, `tiltNow`, `busy`, `step()` = 1/60 s, `events` (the game empties it every frame):
-`{t:'rub',x,y,color,n}` `{t:'pour',id,color,n,x}` (sand leaving through the floor at x) `{t:'full',id,color,x}` `{t:'enter',id}` (a new bucket rolls in) `{t:'shown',layer}` (a hidden picture is mostly visible) `{t:'got',type,x,y}` `{t:'nope',x,y}`.
+`{t:'rub',x,y,color,n}` `{t:'pour',id,color,n,x}` (sand leaving through the floor at x) `{t:'full',id,color,x}` `{t:'enter',id}` (a new bucket rolls in) `{t:'shown',layer}` (a hidden picture is mostly visible) `{t:'got',type,x,y}` `{t:'nope',x,y}` (rubbed where nothing is open).
 
 **src/rules.js** `class Game(level, seed, pics)`: `sim`, `level`, `belt: [{ id, color, need, have, x, chained, hidden }]` (x = the bucket's middle in grains, runs from left of 0 to right of GW; a bucket that leaves on the right comes round again on the left), `next: [{ color, need, chained, hidden }]` (still waiting to get on), `speed`, `left` / `total` (grains), `things: [{ type, need, have }]`,
 `score`, `charge: {pinch,tilt,swap}` (0..1, ready at 1), `danger` 0..1, `state` 'play'|'won'|'lost', `stars`,

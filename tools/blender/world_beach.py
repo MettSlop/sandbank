@@ -182,6 +182,7 @@ def backdrop():
 
 # ---------------------------------------------------------------- land and sea
 SEA = -1.62
+TUFTS = ((-2.45, 4.75, .80), (-2.62, 5.15, .95), (-2.95, 5.5, 1.05), (-2.38, 4.35, .55), (2.5, 4.9, .85), (2.72, 5.3, 1.0), (3.0, 5.65, 1.05), (2.42, 4.5, .55), (-3.35, 5.9, 1.0), (3.45, 6.1, 1.0))      # the big ones framing the deck
 def shore(x): return 22 + .115 * np.maximum(x - 3, 0) ** 2 + .25 * np.sin(x * .5) + .9 * np.sin(x * .17 + 1)
 def ground(x, y, fine=True):
     z = lerp(-.11, -1.18, sstep(5.3, 14.5, y)) + np.where(y > 14.5, (SEA + 1.18) * (y - 14.5) / (shore(x) - 14.5), 0); z = np.maximum(z, -4)
@@ -190,6 +191,7 @@ def ground(x, y, fine=True):
     i = shore(x) - y; z = z + 4.4 * sstep(4, 20, i) * sstep(13, 22, x) * (.55 + .6 * fbm(x * .12, y * .12, 3, 5))
     dry = sstep(1, 6, i) * sstep(4.9, 6.5, y); z = z + dry * ((fbm(x * .55, y * .55, 4, 2) - .5) * .34)
     side = sstep(1.35, 2.5, np.abs(x + .12 * np.sin(y * 3))) * sstep(6.4, 4.6, y); z = z + side * (.06 + .24 * fbm(x * 1.5, y * 1.5, 3, 8))
+    for a, b, h in TUFTS: z = z + .10 * h * np.exp(-((x - a) ** 2 + (y - b) ** 2) / .07)
     if fine:                                               # wind ripples, and sand blown over the deck
         p = sstep(.42, .6, fbm(x * .35, y * .35, 3, 14)) * dry; w = x * 5.2 + y * 6.4 + 5 * fbm(x * .8, y * .8, 3, 9); z = z + np.maximum((.25 + .75 * p) * dry, side * .7) * .016 * (1 - np.abs(np.sin(w * 1.15))) * sstep(26, 12, y)
         z = z + .012 * (fbm(x * 11, y * 11, 4, 4) - .5) * 2 * np.maximum(dry, side * .6)
@@ -307,7 +309,7 @@ def frisian(cx=30.5, cy=72):
 def groyne():
     """Old timber breakwater running out through the surf."""
     B = Bag()
-    for k in range(46): t = k / 45; x, y = lerp(-8.2, -11.5, t) + rng.normal(0, .05), lerp(18.5, 42, t); h = lerp(-1.2, -1.15, t) + rng.normal(0, .12); a, b = rng.normal(0, .05, 2); r = rng.uniform(.12, .17); B.add(*tube([(x, y, -4), (x + a, y + b, h - .05), (x + a, y + b, h), (x + a, y + b, h + .01)], np.array([r, r * .97, r * .8, 0]), 12, (0, 1, 0)))
+    for k in range(130): t = k / 129; x, y = lerp(-6.6, -31, t) + rng.normal(0, .05), lerp(24, 80, t); h = SEA + lerp(.45, .95, t) * (.15 + .85 * sstep(1.02, .72, t)) + rng.normal(0, .09); a, b = rng.normal(0, .05, 2); r = rng.uniform(.10, .15); B.add(*tube([(x, y, -4), (x + a, y + b, h - .05), (x + a, y + b, h), (x + a, y + b, h + .01)], np.array([r, r * .97, r * .8, 0]), 12, (0, 1, 0)))
     o = B.make('groyne', timber('groynewood', '#3B2C22', '#8A6B4E', '#A39A88', .5)); g = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', g); o.data.attributes.new('g', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', g.reshape(-1, 3)[:, [2, 0, 1]].ravel())
 
 # ---------------------------------------------------------------- beach chairs
@@ -351,7 +353,7 @@ def tuft(n, hmin, hmax, spread, m, ears=0, seg=9):
     return mesh('tuft', V, F, m, {'v': v, 'h': hh}, loc=(0, -70, 0))
 def plants(keep):
     m = grassy('marram', '#5F8240', '#A8B65C', '#D9C48A'); big = [tuft(230, .40, 1.0, .14, m, 3) for _ in range(5)]; small = [tuft(100, .3, .75, .13, m, 1) for _ in range(4)]; far = [tuft(60, .4, .9, .3, m, 0, 5) for _ in range(3)]; n = 0
-    for x, y, s in ((-2.45, 4.75, .80), (-2.62, 5.15, .95), (-2.95, 5.5, 1.05), (-2.38, 4.35, .55), (2.5, 4.9, .85), (2.72, 5.3, 1.0), (3.0, 5.65, 1.05), (2.42, 4.5, .55), (-3.35, 5.9, 1.0), (3.45, 6.1, 1.0)): copy(big[n % 5], (x, y, float(ground(np.array(x), np.array(y)))), rng.normal(0, .5), s, (0, .05)); n += 1; [copy(small[rng.integers(4)], (x + a, y + b, float(ground(np.array(x + a), np.array(y + b)))), rng.random() * 6, rng.uniform(.3, .62)) for a, b in rng.normal(0, .2, (6, 2)) if abs(x + a) > 2.28]
+    for x, y, s in TUFTS: copy(big[n % 5], (x, y, float(ground(np.array(x), np.array(y)))), rng.normal(0, .5), s, (0, .05)); n += 1; [copy(small[rng.integers(4)], (x + a, y + b, float(ground(np.array(x + a), np.array(y + b)))), rng.random() * 6, rng.uniform(.3, .62)) for a, b in rng.normal(0, .2, (6, 2)) if abs(x + a) > 2.28]
     for _ in range(9000):
         y = 1 / rng.uniform(1 / 30, 1 / 5.4); x = rng.uniform(-.68, .68) * y; i = shore(x) - y
         if abs(x) < 2.5 or i < 6: continue
@@ -423,6 +425,6 @@ def main():
         copy(o, (x, y, float(ground(np.array(x), np.array(y), False)) - .05), r, 1, (0, t)); keep.append((x, y - .5, 1.0))
     for o in (A, B, D): bpy.data.objects.remove(o)
     plants(keep + [(2.25, 8.35, .9)]); t = tops[-1][0]; gull((t[0] - .01, t[1], t[2] + .155), .35, 1.0); flying((-2.3, 14, 4.9), .5, 1.0); flying((6.3, 19, 5.3), 2.6, 1.1, -.2, .2); flying((-2.0, 24, 6.6), .7, 1.0, .3, .45); toys(); sails(); kite((-7.3, 22, 5.9), (-5.9, 17, -.6), 1.15); haze()
-    if not crops(s): p = render('assets/worlds/beach.webp'); grade(p).save(p, **({'quality': 90, 'method': 6} if FINAL else {}))
+    if not crops(s): p = render('assets/worlds/beach.webp', 100); grade(p).save(p, **({'quality': 88, 'method': 6} if FINAL else {}))
 if __name__ == '__main__':
     main()

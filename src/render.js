@@ -4,6 +4,7 @@
 //   Every frame: small passes at grain size (colour, falling sand, blurs, shape, glow)  ->  one full pass  ->  treasures  ->  glass.
 import { GW, GH, PH, LIMIT, WALL, THING, WORLDS, THINGS } from './data.js';
 
+const SOLID = 10; // in sim.a: the picture whose turn it is
 const N = GW * GH, NP = GW * PH, TILE = 16, TX = GW / TILE, TY = GH / TILE;
 const U = GW / 120;                   // grains per unit: wall, brass and glass are drawn on a 120 wide sheet
 const lin = (v) => Math.pow(v, 2.2);
@@ -49,7 +50,7 @@ vec3 sand(vec3 a,vec2 sl,float lit,float thin,float wet,vec3 glow,vec4 F){
   o+=a*vec3(1.1,.94,.78)*thin*.30;                                                     // light through thin edges
   o+=mix(a,vec3(1),.22)*(1.-n.z)*.30*(.35+.65*lit);                                    // velvet
   o+=uTint*pow(sat(dot(m,h)),18.)*.022*lit*(1.-wet);
-  o+=mix(uTint,uSky,.3)*(pow(sat(dot(m,h)),90.)*.34+pow(sat(dot(n,h)),30.)*.04)*wet*(.3+.7*lit);
+  o+=mix(uTint,uSky,.3)*(pow(sat(dot(m,h)),120.)*.20+pow(sat(dot(n,h)),30.)*.05)*wet*(.3+.7*lit);
   return o+a*glow;
 }
 // a few flat facets, slowly turning through the light
@@ -116,15 +117,23 @@ void main(){
 
 // ---- loose sand, at grain size
 // The sim's bytes become colours: A = sand that lies still or moves as a mass, B = sand in the air, F = wet, glowing, solid things
-const MIX = HEAD + `
-uniform sampler2D uC,uV,uW,uF,uS; uniform vec3 uPal[27]; layout(location=0) out vec4 oA; layout(location=1) out vec4 oB; layout(location=2) out vec4 oF;
+// oS: r = everything solid (loose, packed, brass), g = packed. It all lies in one plane, so it gets one shape and one light
+const WAVE = `
+uniform vec4 uOpen; // where the light spreads from, how far it is, which picture is in front
+float wave(sampler2D n,vec2 g){return uOpen.z*1.6-length(g-uOpen.xy)/150.-(texture(n,g/90.).x-.5)*.16;}
+float waits(float layer,float k){return layer>uOpen.w+.5?1.:layer>uOpen.w-.5&&uOpen.z<1.?1.-smoothstep(0.,.26,k):0.;}
+`;
+const MIX = HEAD + WAVE + `
+uniform sampler2D uC,uV,uW,uF,uS,uNoise; uniform vec3 uPal[27]; layout(location=0) out vec4 oA; layout(location=1) out vec4 oB; layout(location=2) out vec4 oF; layout(location=3) out vec4 oS;
 int at(ivec2 p){return int(texelFetch(uC,p,0).r*255.+.5);}
 void main(){
-  ivec2 p=ivec2(gl_FragCoord.xy); int c=at(p); oA=oB=oF=vec4(0); if(c==0)return; if(c>7)return;
+  ivec2 p=ivec2(gl_FragCoord.xy); int c=at(p); oA=oB=oF=vec4(0); float packed=c==10?1.-waits(uOpen.w,uOpen.z<1.?wave(uNoise,gl_FragCoord.xy/${U}.):1.):0.;
+  oS=vec4(c==8?1.:packed,packed,0,1); if(c==0||c>7)return;
   float v=texelFetch(uV,p,0).r*255.,s=texelFetch(uS,p,0).r*255.,n=0.; for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){ivec2 k=p+ivec2(i,j);if(k.x<0||k.x>=int(R.x)||k.y>=int(R.y)||at(k)>0)n+=.04;}
-  bool free=p.y<int(R.y)-1&&at(p+ivec2(0,1))==0; float air=s>127.?1.:(s>4.||free)?1.-smoothstep(.45,.8,n):0.; // s: 128 = in the air, plus half its speed
-  int k=(c-1)*3,t=v<79.5?0:v<175.5?1:2; vec3 a=sqrt(mix(uPal[k+t],uPal[k+1],mix(.82,.4,air))*(.965+.07*fract(v*.6180339))); // sand in a heap has been stirred: its tones lie closer together
-  oA=vec4(a,1)*(1.-air); oB=vec4(a,1)*air; float gl=texelFetch(uF,p,0).r; oF=vec4((texelFetch(uW,p,0).r>0.?1.:0.)*(1.-air),gl*(1.-air),gl,1.-air); // b: glow, also in the air
+  bool fly=s>127.,free=fly||(p.y<int(R.y)-1&&at(p+ivec2(0,1))==0); if(fly)s-=128.; float air=max(fly?smoothstep(3.,15.,s):0.,s>4.||free?1.-smoothstep(.45,.8,n):0.); // s: 128 = in the air, plus half its speed
+  int k=(c-1)*3,t=v<79.5?0:v<175.5?1:2; vec3 a=sqrt(mix(uPal[k+t],uPal[k+1],mix(.55,.3,air))*(.965+.07*fract(v*.6180339))); // sand in a heap has been stirred: its tones lie closer together
+  float gl=texelFetch(uF,p,0).r; oA=vec4(a,1)*(1.-air); oB=vec4(a,1)*air; oS.r=1.-air;
+  oF=vec4((texelFetch(uW,p,0).r>0.?1.:0.)*(1.-air),gl*(1.-air),gl,v/255.); // b: glow, also in the air
 }`;
 const BLUR = HEAD + `
 uniform sampler2D uA,uB; uniform vec2 uDir; uniform float uKeep; in vec2 vUv; out vec4 o;
@@ -140,14 +149,14 @@ void main(){
 const CURTAIN = HEAD + `
 uniform sampler2D uA,uB; uniform float uKeep; in vec2 vUv; out vec4 o;
 void main(){ vec4 s=vec4(0); float W=0.; for(int i=-4;i<=4;i++){float f=float(i),w=exp(-f*f/9.);s+=w*texture(uA,vUv+vec2(0,f*2.6)/R);W+=w;} o=max(s/W,mix(s/W,texture(uB,vUv-vec2(0,2.)/R),uKeep)-.002); }`;
-// Shape of the heap from three blurs: xy slope, z light, w how full
+// Shape of all the sand from four blurs: xy slope, z light, w how full, softly
 const SHAPE = HEAD + `
-uniform sampler2D uS0,uS1,uS2,uS3; uniform vec3 uSun; in vec2 vUv; out vec4 o;
-vec2 slope(sampler2D t,float d){vec2 e=d/R;return vec2(texture(t,vUv-vec2(e.x,0)).a-texture(t,vUv+vec2(e.x,0)).a,texture(t,vUv-vec2(0,e.y)).a-texture(t,vUv+vec2(0,e.y)).a);}
+uniform sampler2D uQ0,uQ1,uQ2,uQ3; uniform vec3 uSun; in vec2 vUv; out vec4 o;
+vec2 slope(sampler2D t,float d){vec2 e=d/R;return vec2(texture(t,vUv-vec2(e.x,0)).r-texture(t,vUv+vec2(e.x,0)).r,texture(t,vUv-vec2(0,e.y)).r-texture(t,vUv+vec2(0,e.y)).r);}
 void main(){
-  vec2 n=slope(uS0,1.)*.45+slope(uS1,2.)*1.1+slope(uS2,4.)*1.8+slope(uS3,8.)*2.6; vec2 l=uSun.xy/R;
-  float u=.28*texture(uS1,vUv+l*7.).a+.32*texture(uS2,vUv+l*20.).a+.40*texture(uS3,vUv+l*46.).a;
-  o=vec4(n,1.-.86*pow(u,1.5),texture(uS0,vUv).a);
+  vec2 n=slope(uQ0,1.)*.45+slope(uQ1,2.)*1.1+slope(uQ2,4.)*1.8+slope(uQ3,8.)*2.6; vec2 l=uSun.xy/R;
+  float u=.28*texture(uQ1,vUv+l*7.).r+.32*texture(uQ2,vUv+l*20.).r+.40*texture(uQ3,vUv+l*46.).r;
+  o=vec4(n,1.-.86*pow(u,1.5),texture(uQ1,vUv).r);
 }`;
 // What shines: sand on its way by magic. And a little colour bouncing off the rest
 const SHINE = HEAD + `
@@ -166,44 +175,29 @@ void main(){
 const TILE_V = HEAD + `
 layout(location=0) in vec2 aT; out vec2 vUv;
 void main(){vUv=(aT+vec2(gl_VertexID&1,gl_VertexID>>1))*${TILE}./R;gl_Position=vec4(vUv*2.-1.,0.,1.);}`;
-// The still part of the scene: wall, picture, brass rail under it. o = sqrt(light/2) and the colour it is, o1 = slope, wet or brass, height
-const ART = HEAD + SAND + ENV + `
-uniform sampler2D uPic,uPA,uP0,uP1,uP2,uBack; uniform float uLayers; in vec2 vUv; layout(location=0) out vec4 o; layout(location=1) out vec4 o1;
+// The still part of the scene: wall and pictures, packed smooth. Their big shape and light come later. o = sqrt(light/2) and the colour it is, o1 = slope, wet or brass, height
+const ART = HEAD + SAND + `
+uniform sampler2D uPic,uPA,uP0,uP1,uBack; uniform float uLayers; in vec2 vUv; layout(location=0) out vec4 o; layout(location=1) out vec4 o1;
 vec4 pic(sampler2D t,vec2 r){return texture(t,r/vec2(R.x,PR));}
-vec2 slope(sampler2D t,vec2 r,float d,out float tone){vec4 a=pic(t,r-vec2(d,0))-pic(t,r+vec2(d,0)),b=pic(t,r-vec2(0,d))-pic(t,r+vec2(0,d));tone=0.;return vec2(a.r,b.r)*6.+vec2(a.g,b.g)*.22;}
+vec4 cell(vec2 r){return texelFetch(uPic,clamp(ivec2(r),ivec2(0),ivec2(R.x,PR)-1),0);}
 void main(){
-  vec2 r=vUv*R,g=r/${U}.; float aa=.75/uPx,z; vec4 F=fine(r); vec3 M=texture(uNoise,r/44.).xyz-.5,B=texture(uNoise,r/170.).xyz-.5;
-  // where the picture is broken its edge crumbles, elsewhere colours meet grain by grain
-  float h1=pic(uP1,r).r,br=sat(abs(pic(uP0,r).r-h1)*9.); vec2 q=r+(F.yz-.5)*(1.3+2.4*br)+M.yz*(.9+5.*br); if(r.y<PR)q.y=min(q.y,PR-.5);
-  vec4 A=q.y>=PR?vec4(0):pic(uPA,q),H=q.y>=PR?vec4(0):pic(uP1,q); float al=smoothstep(.28,.72,A.a),on=step(.5,A.a);
-  ivec2 hi=ivec2(R.x,PR)-1,qi=ivec2(q); vec4 t=q.y>=PR?vec4(0):texelFetch(uPic,clamp(qi,ivec2(0),hi),0); int id=int(t.r*255.+.5)&15; float h0=on*(uLayers-t.b*255.+.6);
-  { vec2 k=r+(F.yz-.5)*3.4+M.zy*1.6; vec4 b=texelFetch(uPic,clamp(ivec2(k),ivec2(0),hi),0); if(al>0.&&(int(b.r*255.+.5)&15)==id&&b.b==t.b&&k.y<PR)A=pic(uPA,k); } // tones of one colour melt into each other, grain by grain
-  // shadow of whatever stands higher, towards the light
-  float sh=0.; if(r.y<PR+18.)for(int i=1;i<11;i++){float s=float(i)*1.35; vec2 k=r+uSun.xy*s*1.15+M.yz*2.+(F.yz-.5)*1.5; float h=k.y>PR?0.:pic(uP0,k).r*6.; sh=max(sh,smoothstep(.0,.8,h-h0-s*.075)*(1.-s*.02));}
-  vec4 bk=texture(uBack,vUv); vec3 col=bk.rgb*bk.rgb*(1.-.72*sh); vec2 sl=vec2(0); float mark=bk.a*(1.-.5*sh),wet=0.;
+  vec2 r=vUv*R; vec4 F=fine(r),bk=texture(uBack,vUv); vec3 M=texture(uNoise,r/44.).xyz-.5,B=texture(uNoise,r/170.).xyz-.5,C=texture(uNoise,r/17.).xyz-.5;
+  // an open edge crumbles, elsewhere colours meet grain by grain
+  float br=max(sat(abs(pic(uP0,r).r-pic(uP1,r).r)*9.),smoothstep(PR-7.,PR-2.,r.y)); vec2 q=r+(F.yz-.5)*(1.3+2.6*br)+M.yz*(.9+3.*br)+C.yz*3.4*br; float in1=step(q.y,PR);
+  vec4 A=pic(uPA,q)*in1,H=pic(uP1,q)*in1,t=cell(q)*in1; float al=smoothstep(.28,.72,A.a),on=step(.5,A.a); int id=int(t.r*255.+.5)&15;
+  if(br>.1&&on>.5)A=texelFetch(uPA,ivec2(q),0);
+  else{ vec2 k=r+(F.yz-.5)*3.4+M.zy*1.6; vec4 b=cell(k); if(al>0.&&(int(b.r*255.+.5)&15)==id&&b.b==t.b&&k.y<PR)A=pic(uPA,k); } // tones of one colour melt into each other, grain by grain
+  vec3 col=bk.rgb*bk.rgb*(1.-.45*exp(-max(r.y-PR,0.)/9.)*step(PR,r.y)); vec2 sl=vec2(0); float wet=0.;
   if(al>0.){
-    wet=step(.5,H.b/max(H.a,.01));
-    // soft slopes: a raised lip along broken edges, a low relief where tones meet, and the whole picture not quite flat
-    sl=slope(uP0,r,1.,z)*.62+slope(uP1,r,2.,z)*.10+M.yz*.10+B.yz*.42; sl=sl/(1.+.35*length(sl));
-    vec3 a=A.rgb/max(A.a,.01); a*=a; vec2 e=min(g,vec2(G.x-g.x,99.)); float rim=.80+.20*smoothstep(0.,6.,min(e.x,e.y));
-    float lit=(1.-.9*sh)*rim,thin=br*.35*(1.-sh);
-    vec3 s=sand(a,sl,lit,thin,wet,vec3(0),F)*(1.-.30*sh)*(1.03-.10*vUv.y+B.x*.10);
-    col=mix(col,s,al); if(on>.5)mark=wet;
+    wet=step(.5,H.b/max(H.a,.01)); vec2 dx=vec2(1,0),dy=vec2(0,1);
+    sl=vec2(pic(uP0,r-dx).g-pic(uP0,r+dx).g,pic(uP0,r-dy).g-pic(uP0,r+dy).g)*.14+M.yz*.09+B.yz*.38; sl/=1.+.35*length(sl); // a low relief where tones meet, and never quite flat
+    vec3 a=A.rgb/max(A.a,.01); a*=a; float e=min(min(r.x,R.x-r.x),r.y); col=mix(col,sand(a,sl,.80+.20*smoothstep(0.,12.,e),0.,wet,vec3(0),F)*(1.02-.08*vUv.y+B.x*.10),al);
   }
-  float y=g.y-PH;
-  if(y>0.){ // the rail the picture stands on
-    col*=1.-.66*exp(-max(y-2.2,0.)/3.6); float in1=smoothstep(2.4+aa,2.4-aa,y); sl=vec2(0);
-    if(in1>0.){
-      float u=clamp(y/2.4,0.,1.)*2.-1.; vec3 b3=texture(uNoise,vec2(g.x/120.,g.y/5.)).xyz-.5,n=normalize(vec3(b3.y*.1,u*abs(u)*1.5+b3.z*.16,1.)),rf=reflect(vec3(0,0,-1),n);
-      vec3 m=env(rf+vec3((g.x/G.x-.4)*.5,-.12,0.))*vec3(.86,.56,.20)*(.8+.3*b3.x); m*=.5+.5*smoothstep(0.,.35,min(y,2.4-y)); m*=1.-.35*exp(-y*2.);
-      col=mix(col,m,in1); if(in1>.5){on=0.;h0=uLayers+.6;mark=.75;sl=n.xy;}
-    }
-  }
-  o=vec4(sqrt(min(col*.5,1.))+(F.w-.5)/255.*(1.-on),float(on>.5?id:0)/255.); o1=vec4(clamp(sl*.5+.5,0.,1.),mark,h0/6.);
+  o=vec4(sqrt(min(col*.5,1.))+(F.w-.5)/255.*(1.-on),float(on>.5?id:0)/255.); o1=vec4(clamp(sl*.5+.5,0.,1.),on>.5?wet:bk.a,on*(uLayers-t.b*255.+.6)/6.);
 }`;
 
-const MAIN = HEAD + SAND + ENV + `
-uniform sampler2D uV,uMixA,uMixF,uS0,uS1,uCur,uShape,uArt,uArtN,uP1,uP2,uSmoke,uNear,uFar,uWall; uniform vec3 uBrush; uniform vec4 uOpen; uniform float uWalls,uWater,uSweep,uSlow,uLayers; in vec2 vUv; out vec4 o;
+const MAIN = HEAD + SAND + ENV + WAVE + `
+uniform sampler2D uMixA,uMixB,uMixF,uS0,uQ0,uCur,uShape,uArt,uArtN,uSmoke,uNear,uFar,uWall; uniform vec3 uBrush; uniform float uWalls,uWater,uSweep,uSlow,uLayers; in vec2 vUv; out vec4 o;
 void main(){
   vec2 g=vUv*G; float aa=.75/uPx;
   // the polished edge of the glass mirrors what lies next to it
@@ -214,51 +208,50 @@ void main(){
     vec2 a=texture(uNoise,g/78.+vec2(uT*.021,uT*.013)).xy,b=texture(uNoise,g/61.-vec2(uT*.017,-uT*.019)).xy;
     float k=1.-abs(a.x+b.x-1.)*2.6; cau=uWater*pow(sat(k),4.)*.62*(1.-vUv.y*.55);
   }
-  // ---- wall and picture, already lit
-  int ac=int(A.a*255.+.5); float hgt=B.a*6.,sandy=ac>0?1.:0.,wet=ac>0?step(.5,B.b):0.; vec2 sl=(B.xy-.5)*2.; vec3 col=A.rgb*A.rgb*2.;
-  float ao=g.y>PH?0.:sat((texture(uP2,vec2(vUv.x,g.y/PH)).r*6.-hgt)*.5); col*=1.-.50*ao;
-  vec2 so=uSun.xy*mix(9.,4.,sat(hgt*.6))/R; float sh=max(smoothstep(.05,.9,texture(uS1,vUv+so).a),.75*smoothstep(.0,.55,texture(uCur,vUv+so).a)); col*=1.-.42*sh; // loose sand in front of it
-  col*=1.+cau*(1.4-.6*sandy); col+=sandy>0.?col*glow*1.3:glow*(.10+B.b*1.25)*(1.-.3*sh);
-  if(ac>0&&ac<7)col+=uTint*glint(F,r)*.55*(1.-.8*sh)*(1.-.7*ao);
-  if(wet>.5)col+=uTint*pow(sat(dot(normalize(vec3(sl+(F.yz-.5)*.3,1.)),normalize(vec3(-.28+.3*sin(uT*.4+g.y*.03),-.36+.2*cos(uT*.31+g.x*.03),1.)))),50.)*.16*(1.-ao);
-  if(uSweep>0.){ float k=(g.x+g.y*.55)/190.-uSweep*1.35+.18; col+=(col*1.5+uTint*.08)*exp(-k*k*190.)*sandy; }
-  // pictures whose turn is still to come wait behind smoked glass. uOpen: where the light spreads from, how far it is, which picture is in front
-  if(hgt>.3&&hgt<uLayers-uOpen.w+1.){
-    float d=length(g-uOpen.xy)/150.+(texture(uNoise,g/90.).x-.5)*.16,k=uOpen.z*1.6-d,w=hgt<uLayers-uOpen.w+.2?1.:uOpen.z>=1.?0.:1.-smoothstep(0.,.26,k);
-    if(w>0.){
-      vec2 p=r/vec2(R.x,PR); vec4 s=texture(uSmoke,p); vec3 c=s.rgb/max(s.a,.02); c*=c; c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.38)*mix(vec3(.9,.92,1.),uSky,.5);
-      float front=sat((texture(uP1,p+uSun.xy*9./vec2(R.x,PR)).r*6.-hgt)*1.1),q=g.x*.8+g.y; c=c*.26+uSky*(.006+.010*smoothstep(.55,1.,sin(q*.085+1.)));   // dim and grey, with the room mirrored in it
-      col=mix(col,c*(1.-.62*max(ao,front))*(1.-.35*sh),w); sl*=1.-w; wet*=1.-w; sandy*=1.-.85*w;
-    }
-    if(uOpen.z<1.&&hgt>uLayers-uOpen.w+.2){ float b=exp(-pow((k-.16)*8.,2.)); col+=(col*1.1+uTint*.05)*b+uTint*smoothstep(.80,.97,F.w)*b*.45; }
+  // ---- wall and pictures
+  int ac=int(A.a*255.+.5); float hgt=B.a*6.,is=ac>0?1.:0.,sandy=is,wet=is*step(.5,B.b),k=uOpen.z<1.?wave(uNoise,g):1.,w=is>0.?waits(floor(uLayers-hgt+1.1),k):0.,pk=is*(1.-w); vec2 sl=(B.xy-.5)*2.; vec3 col=A.rgb*A.rgb*2.;
+  // the sand in front throws its shadow on whatever is behind it
+  vec2 so=uSun.xy/R; float sh=max(max(smoothstep(.06,.9,texture(uShape,vUv+so*9.).w),.7*smoothstep(.05,1.,texture(uShape,vUv+so*22.).w)),.55*smoothstep(.0,.55,texture(uCur,vUv+so*9.).a));
+  vec2 big=S.xy*1.35; big/=1.+.28*length(big); vec3 L=normalize(vec3(uSun.xy,1.)); float ds=dot(normalize(vec3(big,1.)),L)/L.z,rim=sat(1.-(S.w-.46)*2.2); rim*=rim;
+  if(pk>0.){ // the picture whose turn it is: packed sand, with warm light on its open edges
+    vec3 a=col*(.40+.62*(ds<1.?1.-(1.-ds)*.35:ds))*(.95+.14*S.z); a+=col*vec3(1.16,.98,.78)*rim*(.66+.10*sin(uT*1.7-g.x*.11+g.y*.07))+uTint*rim*rim*.035; a+=a*glow*1.3+uTint*glint(F,r)*.5;
+    if(wet>.5)a+=uTint*pow(sat(dot(normalize(vec3(sl+big*.6+(F.yz-.5)*.3,1.)),normalize(vec3(-.28+.3*sin(uT*.4+g.y*.03),-.36+.2*cos(uT*.31+g.x*.03),1.)))),90.)*.12;
+    if(uSweep>0.){ float q=(g.x+g.y*.55)/190.-uSweep*1.35+.18; a+=(a*1.5+uTint*.08)*exp(-q*q*190.); }
+    if(uOpen.z<1.){ float b=exp(-pow((k-.16)*8.,2.)); a+=(a*1.1+uTint*.05)*b+uTint*smoothstep(.80,.97,F.w)*b*.45; } // the moment it lights up
+    col=mix(col*(1.-.6*sh),a*(1.+cau*.8),pk);
+  }else col=col*(1.-.64*sh)*(1.+cau*1.4)+glow*(.10+B.b*1.25)*(1.-.3*sh);
+  if(w>0.){ // the others wait behind smoked glass: dim, grey and blurred, with the room mirrored in it
+    vec4 s=texture(uSmoke,r/vec2(R.x,PR)); vec3 c=s.rgb/max(s.a,.02); c*=c; c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.38)*mix(vec3(.9,.92,1.),uSky,.5);
+    c=c*.27+uSky*(.006+.010*smoothstep(.55,1.,sin((g.x*.8+g.y)*.085+1.))); col=mix(col,c*(1.-.74*sh),w); sl*=1.-w; wet*=1.-w; sandy*=1.-.85*w;
   }
-  // ---- loose sand that lies or slides
-  if(S.w>.01){
-    float v=texelFetch(uV,ivec2(clamp(r+(F.yz-.5)*1.6,vec2(0),R-1.)),0).r*255.; vec4 f=fine(r+rnd2(v)*83.); f.xyz=(f.xyz-.5)*1.35+.5; vec4 a0=texelFetch(uMixA,ivec2(clamp(r+(f.yz-.5)*3.2,vec2(0),R-1.)),0),s0=texture(uS0,vUv),m=texture(uMixF,vUv);
-    float al=smoothstep(.27,.43,S.w+(f.x-.5)*.30+(f.w-.5)*.10);
+  // ---- loose sand: the same stuff, a little lighter and fluffier
+  vec4 s0=texture(uS0,vUv);
+  if(s0.a>.03){
+    vec2 top=R-1.; float v=texelFetch(uMixF,ivec2(clamp(r+(F.yz-.5)*1.6,vec2(0),top)),0).a*255.; vec4 f=fine(r+rnd2(v)*83.); f.xyz=(f.xyz-.5)*1.5+.5; vec4 a0=texelFetch(uMixA,ivec2(clamp(r+(f.yz-.5)*3.,vec2(0),top)),0),m=texture(uMixF,vUv);
+    float n=(f.x-.5)*.24+(f.w-.5)*.10,al=mix(smoothstep(.27,.43,texture(uQ0,vUv).r+n),smoothstep(.36,.64,s0.a+n*1.6),pk); // no gap where it leans against the picture
     if(al>0.){
-      vec3 c2=s0.rgb/max(s0.a,.01),c=a0.a>.25?mix(a0.rgb/a0.a,c2,.35):c2; c*=c; m.xy/=max(m.a,.3);
-      vec3 M=texture(uNoise,r/46.).xyz-.5,Q=texture(uNoise,vec2(r.x/260.,r.y/120.)).xyz-.5; float s1=texture(uS1,vUv).a,up=smoothstep(.72,.10,texture(uS0,vUv+uSun.xy*2.6/R).a),thin=sat(1.-s1*1.15);
-      vec2 q=S.xy*1.35+M.yz*.14+Q.yz*.34; q/=1.+.28*length(q);
-      vec3 s=sand(c,q,S.z,thin,m.x,glow*1.1+cau*.8*S.z*uTint,f)*(1.+Q.x*.12);
-      s+=(c*.50+uTint*.055)*up*(.5+.5*S.z)*(1.-.4*m.x);                               // the crest in the sun
+      vec3 c2=s0.rgb/s0.a,c=a0.a>.25?mix(a0.rgb/a0.a,c2,.35):c2; c*=c; c=mix(c,vec3(dot(c,vec3(.3,.55,.15))),.05)*1.07+.008; m.xy/=max(s0.a,.3);
+      vec3 M=texture(uNoise,r/46.).xyz-.5,Q=texture(uNoise,vec2(r.x/260.,r.y/120.)).xyz-.5; vec2 q=big+M.yz*.16+Q.yz*.34; q/=1.+.1*length(q);
+      float up=smoothstep(.72,.10,texture(uQ0,vUv+uSun.xy*2.6/R).r),lit=mix(1.,S.z,mix(.45,.85,smoothstep(PR,PR+40.,r.y)));                  // heaps on the counter lie deeper in the dark
+      vec3 s=sand(c,q,lit,sat(1.-S.w*1.15),m.x,glow*1.1+cau*.8*S.z*uTint,f)*(1.+Q.x*.12);
+      s+=(c*.50+uTint*.055)*up*(.5+.5*S.z)*(1.-.4*m.x);                                                                                   // the crest in the sun
       s+=uTint*glint(f,r)*.6*S.z;
-      if(m.y>.02){ float w=.5+.5*sin(uT*6.+r.x*.05-r.y*.09+f.x*3.); s=mix(s,c*(1.15+.9*w*w)+vec3(1.,.82,.5)*(.10+.55*smoothstep(.72,1.,f.w)*w),m.y*.9); } // called by its bucket
-      col=mix(col*(1.-.30*sat(S.w*1.4)),s,al); sl=mix(sl,q,al); wet=mix(wet,m.x,al); sandy=max(sandy,al);
+      if(m.y>.02){ float w=.5+.5*sin(uT*6.+r.x*.05-r.y*.09+f.x*3.); s=mix(s,c*(1.05+.55*w*w)+(c+vec3(.5,.41,.25))*(.03+.75*smoothstep(.74,1.,f.w)*w),m.y*.9); } // called by its bucket
+      col=mix(col,s,al); sl=mix(sl,q,al); wet=mix(wet,m.x,al); sandy=max(sandy,al);
     }
   }
   // ---- falling sand: a curtain with fine streaks
   if(K.a>.004){
-    float q=max(1.,uPx*${1 / 1.5 / U})/256.,v=sqrt(uSlow); vec4 a=texture(uFine,vec2(r.x*q,r.y*q*.34-uT*.9*v)),b=texture(uFine,vec2(r.x*q*.5+.3,r.y*q*.05-uT*.14*v)); vec3 c=K.rgb/K.a; c*=c;
-    float n=(a.x*.4+b.x*.6-.5)*2.,D=K.a*1.6,al=smoothstep(-.3,.3,D-.58-n*.42-(a.w-.5)*.95)*sat(D*4.);
-    float side=sat(.5+(texture(uCur,vUv+vec2(3.,1.)/R).a-texture(uCur,vUv-vec2(3.,1.)/R).a)*1.5),deep=texture(uS1,vUv).a;   // a round stream, lit from the left
+    float q=max(1.,uPx*${1 / 1.5 / U})/256.,v=sqrt(uSlow); vec4 a=texture(uFine,vec2(r.x*q,r.y*q*.34-uT*.9*v)),b=texture(uFine,vec2(r.x*q*.5+.3,r.y*q*.05-uT*.14*v)); vec3 c=K.rgb/K.a; vec4 one=texelFetch(uMixB,ivec2(clamp(r+(a.yz-.5)*vec2(3.5,11.),vec2(0),R-1.)),0); if(one.a>.2)c=mix(c,one.rgb/one.a,.75); c*=c;   // every grain keeps its own colour
+    float n=(a.x*.4+b.x*.6-.5)*2.,D=K.a*1.6,al=smoothstep(-.3,.3,D-.58-n*.42-(a.w-.5)*.95)*sat(D*4.)*(1.-pk*.9);
+    float side=sat(.5+(texture(uCur,vUv+vec2(3.,1.)/R).a-texture(uCur,vUv-vec2(3.,1.)/R).a)*1.5),deep=S.w;   // a round stream, lit from the left
     vec3 s=c*(uTint*(.66+.34*side)+uSky*.16)*(1.+n*.12+(a.w-.5)*.30+.4*smoothstep(.91,1.,a.w)-.36*smoothstep(.09,.0,a.w))*(1.-.12*deep)+c*glow;
     col=mix(col,s,al); sl*=1.-al; sandy=max(sandy,al);
   }
   // ---- the light in your fingertip
   if(uBrush.z>0.){
     vec3 n=normalize(vec3(sl+(F.yz-.5)*.7*sandy,1.)),d=vec3(uBrush.xy-g,9.); float q=length(d.xy),at=uBrush.z*smoothstep(42.,3.,q)/(1.+q*q/300.); d=normalize(d); float df=sat(dot(n,d)),s=sat(dot(n,normalize(d+vec3(0,0,1))));
-    vec3 lc=mix(uTint,vec3(1.,.80,.52),.6); col+=col*lc*at*(.06+.62*df)+lc*at*(sandy*pow(s,40.)*(.05+.5*wet)+(1.-sandy)*(.010+.10*B.b));
+    vec3 lc=mix(uTint,vec3(1.,.80,.52),.6); col+=col*lc*at*(.12+.80*df)+lc*at*(sandy*pow(s,40.)*(.05+.5*wet)+(1.-sandy)*(.010+.10*B.b));
   }
   if(uWalls>0.){
     vec4 w=texture(uWall,vUv); w.x/=${U}.; float wd=w.x,cs=texture(uWall,vUv+uSun.xy*vec2(.021,.015)).x/${U}.;
@@ -289,7 +282,7 @@ void main(){
   float y=r.y-top(r.x),al=smoothstep(-.9,.9,y+(F.x-.5)*2.6+(F.w-.5)*.8),x=min(r.x,uSize.x-r.x); int c=int(uC+.5);
   vec2 sl=vec2((top(r.x-3.)-top(r.x+3.))*-.10,-1.)*(.55*exp(-max(y,0.)/5.)+.35*exp(-max(y,0.)/16.)); sl.x+=(r.x/uSize.x-.5)*.5; sl+=M.yz*.12+Q.yz*.4;
   float w=texelFetch(uNoise,ivec2(r+(F.yz-.5)*1.6)&255,0).w*255.,lit=1.-.80*(1.-exp(-max(y,0.)/34.)),t=w<40.?w*1.98:w<200.?80.+(w-40.)*.595:176.+(w-200.)*1.43;
-  vec3 a=tone(c,t,.5); vec3 s=sand(a,sl,lit*(.72+.28*smoothstep(0.,9.,x)),exp(-max(y,0.)/3.)*.6,0.,vec3(0),F)*(1.+Q.x*.12);
+  vec3 a=tone(c,t,.82); vec3 s=sand(a,sl,lit*(.72+.28*smoothstep(0.,9.,x)),exp(-max(y,0.)/3.)*.6,0.,vec3(0),F)*(1.+Q.x*.12);
   s+=(a*.45+uTint*.05)*exp(-max(y,0.)*.45);
   o=vec4(film(s)*al,al);
 }`;
@@ -298,12 +291,12 @@ const SPRITE_V = HEAD + `
 uniform vec4 uBox; uniform float uFlip; out vec2 vUv,vG;
 void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1);vUv=k;vG=uBox.xy+k*uBox.zw;vec2 u=vG/R;gl_Position=vec4(u.x*2.-1.,(1.-u.y*2.)*uFlip,0.,1.);}`;
 const SPRITE = HEAD + `
-uniform sampler2D uTex,uNear,uFar,uShape,uArtN,uP2,uNoise,uCur; uniform vec4 uBox; uniform vec3 uSun,uTint; uniform float uT,uSeed,uTop; in vec2 vUv,vG; out vec4 o;
+uniform sampler2D uTex,uNear,uFar,uShape,uArtN,uNoise,uCur; uniform vec4 uBox; uniform vec3 uSun,uTint; uniform float uT,uSeed,uTop; in vec2 vUv,vG; out vec4 o;
 void main(){
   vec4 t=texture(uTex,vUv); vec2 u=vG/R; float lit=texture(uShape,u).z,ao=0.,see=1.;
   if(uTop<90.){ // still stuck in its picture: whatever lies in front covers it, sand creeps over its rim
-    float h=texture(uArtN,u).a*6.,y=u.y*R.y/PR; see=step(h,uTop+.1); ao=y<1.?sat((texture(uP2,vec2(u.x,y)).r*6.-uTop)*.5):0.;
-    float rim=textureLod(uTex,vUv+(texture(uNoise,vG/26.).yz-.5)*.05,3.5).a; t*=smoothstep(.52,.62,rim+(texture(uNoise,vG/11.).x-.5)*.2); see*=(1.-smoothstep(.2,.45,texture(uShape,u).w))*(1.-sat(texture(uCur,u).a*1.8));
+    see=step(texture(uArtN,u).a*6.,uTop+.1); ao=sat(texture(uShape,u+uSun.xy*6./R).w*1.2);
+    float rim=textureLod(uTex,vUv+(texture(uNoise,vG/26.).yz-.5)*.05,3.5).a; t*=smoothstep(.52,.62,rim+(texture(uNoise,vG/11.).x-.5)*.2); see*=1.-sat(texture(uCur,u).a*1.8);
   }
   vec3 glow=texture(uNear,u).rgb+texture(uFar,u).rgb*.7;
   float sh=textureLod(uTex,vUv+uSun.xy*.05,3.6).a*.7+textureLod(uTex,vUv,2.8).a*.4;
@@ -476,8 +469,8 @@ export class SandView {
     this.in = {}; for (const k of ['uC', 'uV', 'uW', 'uF', 'uS']) this.in[k] = this.tex(GW, GH, [gl.R8, gl.RED, B], gl.NEAREST, C, this.zero);
     this.wall = this.tex(GW, GH, [gl.RGBA16F, gl.RGBA, gl.FLOAT], L, C, new Float32Array(N * 4).fill(-18));
     const two = (k, w, h, f) => { this[k] = this.target(w, h, f); this[k + '_'] = this.target(w, h, f); }, H = this.hdr;
-    this.mix = this.target(GW, GH, this.raw, 3); two('s0', GW, GH, H); two('s1', GW / 2, GH / 2, H); two('s2', GW / 4, GH / 4, H); two('s3', GW / 8, GH / 8, H); two('cur', GW, GH); this.shape = this.target(GW, GH, H);
-    this.picT = this.tex(GW, PH, this.raw, gl.NEAREST, C); this.picA = this.target(GW, PH, this.raw, 3); two('smoke', GW / 2, PH / 2, H); two('p0', GW, PH, H); two('p1', GW / 2, PH / 2, H); two('p2', GW / 4, PH / 4, H);
+    this.mix = this.target(GW, GH, this.raw, 4); two('s0', GW, GH, H); two('q0', GW, GH, H); two('q1', GW / 2, GH / 2, H); two('q2', GW / 4, GH / 4, H); two('q3', GW / 8, GH / 8, H); two('cur', GW, GH); this.shape = this.target(GW, GH, H);
+    this.picT = this.tex(GW, PH, this.raw, gl.NEAREST, C); this.picA = this.target(GW, PH, this.raw, 3); two('smoke', GW / 2, PH / 2, H); two('p0', GW, PH, H); two('p1', GW / 2, PH / 2, H);
     two('n', GW / 2, GH / 2, H); two('f', GW / 4, GH / 4, H); this.trail = this.target(GW / 4, GH / 4, H);
     this.back = this.pane = this.scene = null; this.sim = null; this.wallMask.fill(0); this.walls = false; this.calm = 0; this.thingTex = {};
     for (const id in THINGS) this.loadThing(id);
@@ -557,7 +550,8 @@ export class SandView {
 
   // Loose sand: the sim's own bytes go to the graphics chip, which does the rest
   read(sim) {
-    const { c, v, f, w, u } = sim, C = this.cell, M = this.wallMask, gl = this.gl; C.set(c);
+    const c = sim.a || sim.c, { v, f, w, u, pc, pd } = sim, C = this.cell, M = this.wallMask, gl = this.gl; C.set(c); // .a: everything in the grid, the solid picture too. Without it the picture is put in here
+    if (!sim.a && pc) for (let i = 0; i < NP; i++) if (!C[i] && pc[i] && pd[i] <= this.front) C[i] = SOLID;
     if (this.walled !== sim || !(this.tick % 40)) { // brass never moves, so it's enough to look now and then
       this.walled = sim; let walls = 0, moved = false; for (let i = 0; i < N; i++) { const b = c[i] === WALL ? 1 : 0; walls += b; if (M[i] !== b) { M[i] = b; moved = true; } }
       if (moved) { this.walls = walls > 0; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.wall); if (walls) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW, GH, gl.RGBA, gl.FLOAT, wallField(M)); }
@@ -566,7 +560,7 @@ export class SandView {
       const z = THINGS[t.type]; if (!z || t.got) continue; const x0 = Math.round(t.x), y0 = Math.round(t.y);
       for (let y = Math.max(0, y0); y < Math.min(GH, y0 + z.h); y++) {
         const l = x0 > 0 ? c[y * GW + x0 - 1] : 0, r = x0 + z.w < GW ? c[y * GW + x0 + z.w] : 0;
-        for (let x = Math.max(0, x0); x < Math.min(GW, x0 + z.w); x++) { const i = y * GW + x; if (C[i] === THING) { const a = x - x0 < z.w / 2 ? (l && l < WALL ? l : r) : (r && r < WALL ? r : l); C[i] = a < WALL ? a : 0; } }
+        for (let x = Math.max(0, x0); x < Math.min(GW, x0 + z.w); x++) { const i = y * GW + x; if (C[i] === THING) { const ok = (k) => k && (k < WALL || k === SOLID), a = x - x0 < z.w / 2 ? (ok(l) ? l : r) : (ok(r) ? r : l); C[i] = ok(a) ? a : 0; } }
       }
     }
     const t = this.in; this.send(t.uC, C); this.send(t.uV, v); this.send(t.uW, w || this.zero); this.send(t.uF, f || this.zero); if (u) { const S = this.push; for (let i = 0; i < N; i++) { const a = u[i]; S[i] = a && ((a & 4) << 5 | Math.min(127, a >> 4)); } this.send(t.uS, S); }
@@ -588,11 +582,11 @@ export class SandView {
     let n = 0; const T = this.tiles; for (let y = 0; y < TY; y++) for (let x = 0; x < TX; x++) { let on = 0; for (let j = Math.max(0, y - 1); j <= Math.min(TY - 1, y + 1) && !on; j++) for (let i = Math.max(0, x - 1); i <= Math.min(TX - 1, x + 1); i++) if (D[j * TX + i]) { on = 1; break; } if (on) { T[n++] = x; T[n++] = y; } }
     D.fill(0); return n / 2;
   }
-  // Draw those tiles: wall, picture, rail
+  // Draw those tiles: wall and pictures
   still(n) {
     const gl = this.gl, A = this.picA, L = { uLayers: this.deep, uPic: this.picT, uFront: this.front - (this.open < 1 ? 1 : 0) }; this.pass('pica', A, L);
-    const p0 = this.soft('p0', A.all[1], 0.45, PH), p1 = this.soft('p1', p0, 1.5, PH), p2 = this.soft('p2', p1, 5, PH); this.soft('smoke', A.all[2], 1.3, PH);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.fb); gl.viewport(0, 0, this.scene.w, this.scene.h); this.use('art', { ...L, uPA: A, uP0: p0, uP1: p1, uP2: p2, uBack: this.back, uPx: this.uPx, uT: 0 });
+    const p0 = this.soft('p0', A.all[1], 0.45, PH), p1 = this.soft('p1', p0, 1.5, PH); this.soft('smoke', A.all[2], 1.3, PH);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.fb); gl.viewport(0, 0, this.scene.w, this.scene.h); this.use('art', { ...L, uPA: A, uP0: p0, uP1: p1, uBack: this.back, uPx: this.uPx, uT: 0 });
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.tiles.subarray(0, n * 2)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
   // A band of light runs over the picture once, e.g. when a hidden one comes out
@@ -609,14 +603,15 @@ export class SandView {
     const go = (v, to, up, down) => v + (to - v) * (1 - Math.exp(-dt * (to > v ? up : down))); q.a = go(q.a, brush ? (brush.down === false ? 0.45 : 1) : 0, 22, 7);
     // pictures behind sim.layer wait in the dark; when one's turn comes, the light spreads from where the finger was
     const front = sim.layer ?? 99; if (this.sim !== sim || front < this.front) { this.front = front; this.open = 1; } else if (front > this.front) { this.front = front; this.open = 0; this.from = [q.x, Math.min(q.y, PH / U)]; }
-    if (this.open < 1) this.open = Math.min(1, this.open + dt / 1.2);
+    if (this.open < 1) { this.open = Math.min(1, this.open + dt / 1.2); this.calm = 0; }
+    this.opening = [...(this.from || [60, 64]), this.open, this.front];
     if (this.sweepT && (this.sweepT += dt / 1.1) > 1) this.sweepT = 0;
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
     if (!this.baked) { this.pass('back', this.back, { uPx: this.uPx }); this.pass('pane', this.pane, { uPx: this.uPx }); }
     const tiles = this.picture(sim); if (tiles) this.still(tiles); this.baked = true;
     if (this.calm < 40) this.loose(sim, dt);
-    const s = { uT: t, uPx: this.uPx, uNear: this.n, uFar: this.trail, uArtN: this.scene.all[1], uShape: this.shape, uCur: this.cur, uP2: this.p2 };
-    this.pass('main', null, { ...s, uV: this.in.uV, uMixA: this.mix, uMixF: this.mix.all[2], uS0: this.s0, uS1: this.s1, uArt: this.scene, uWall: this.wall, uWalls: this.walls ? 1 : 0, uBrush: [q.x, q.y, q.a < 0.01 ? 0 : q.a], uSweep: this.sweepT, uLayers: this.deep, uP1: this.p1, uSmoke: this.smoke, uOpen: [...(this.from || [60, 64]), this.open, this.front] });
+    const s = { uT: t, uPx: this.uPx, uNear: this.n, uFar: this.trail, uArtN: this.scene.all[1], uShape: this.shape, uCur: this.cur, uOpen: this.opening };
+    this.pass('main', null, { ...s, uMixA: this.mix, uMixB: this.mix.all[1], uMixF: this.mix.all[2], uS0: this.s0, uQ0: this.q0, uArt: this.scene, uWall: this.wall, uWalls: this.walls ? 1 : 0, uBrush: [q.x, q.y, q.a < 0.01 ? 0 : q.a], uSweep: this.sweepT, uLayers: this.deep, uSmoke: this.smoke });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.use('mote', { ...s }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.POINTS, 0, 20);
     (sim.things || []).forEach((o, i) => { const z = THINGS[o.type], tex = this.thingTex[o.type], m = 2 * U; if (!z || !tex || o.got) return; this.use('sprite', { ...s, uFlip: 1, uTex: tex, uBox: [o.x - m, o.y - m, z.w + 2 * m, z.h + 2 * m], uSeed: i * 0.37, uTop: o.free === false ? this.deep - o.depth + 0.6 : 99 }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); });
@@ -626,9 +621,9 @@ export class SandView {
   }
   // The small passes for loose sand: colour, curtain, four sizes of softness, shape, glow
   loose(sim, dt) {
-    this.read(sim); const M = this.mix, [A, B, F] = M.all; this.pass('mix', M, this.in);
+    this.read(sim); const M = this.mix, [A, B, F, Q] = M.all; this.pass('mix', M, { ...this.in, uOpen: this.opening });
     this.pass('blur', this.s0_, { uA: B, uB: B, uDir: [0.3 / GW, 1 / GH], uKeep: 0 }); this.pass('curtain', this.cur_, { uA: this.s0_, uB: this.cur, uKeep: Math.pow(0.7, dt * 60) }); [this.cur, this.cur_] = [this.cur_, this.cur];
-    this.soft('s0', A, 0.55); this.soft('s1', this.s0, 2); this.soft('s2', this.s1, 6); this.soft('s3', this.s2, 14); this.pass('shape', this.shape, { uS0: this.s0, uS1: this.s1, uS2: this.s2, uS3: this.s3 });
+    this.soft('s0', A, 0.55); this.soft('q0', Q, 0.55); this.soft('q1', this.q0, 2); this.soft('q2', this.q1, 6); this.soft('q3', this.q2, 14); this.pass('shape', this.shape, { uQ0: this.q0, uQ1: this.q1, uQ2: this.q2, uQ3: this.q3 });
     this.pass('shine', this.n, { uA: A, uB: B, uM: F }); this.soft('n', this.n, 2); this.soft('n', this.n, 2.5);
     this.pass('blur', this.f_, { uA: this.n, uB: this.trail, uDir: [7 / GW, 0], uKeep: Math.pow(0.9, dt * 60) }); this.pass('blur', this.f, { uA: this.f_, uB: this.f_, uDir: [0, 7 / GH], uKeep: 0 }); [this.f, this.trail] = [this.trail, this.f];
   }
