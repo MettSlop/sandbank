@@ -59,15 +59,16 @@ export function warmUp() {
 export class Game {
   // pics: what's in assets/pics/<world>.json, { name: { title, rle } }
   constructor(level, seed = 1, pics = {}) {
-    this.level = level; this.seed = seed; this.pics = pics; this.rnd = random(seed * 7919 + 17); this.rules = { belt: 5, far: 0, speed: 1, size: 9, mix: .2, hide: 0, chain: 0, ...level.deal };
+    this.level = level; this.seed = seed; this.pics = pics; this.rnd = random(seed * 7919 + 17); this.rules = { belt: 5, far: 0, speed: 1, size: 9, mix: .2, counter: 1, help: .3, hide: 0, chain: 0, ...level.deal };
     this.names = level.endless ? this.shuffle(Object.keys(pics).length ? Object.keys(pics) : ['a', 'b', 'c', 'd']) : level.pics; this.hung = 0;
     const layers = (level.endless ? [0, 1] : this.names).map(() => this.picture()), sim = this.sim = new Sim({ gravity: WORLDS[level.world].gravity, seed: seed + 1, layers, brass: level.mask && brass(level.mask) });
     if (level.wet) { const top = PH * (1 - level.wet); for (let y = 0; y < PH; y++) for (let x = 0; x < GW; x++) if (sim.pc[y * GW + x] && y > top + (Math.sin(x / 11 / Z + seed) * 4 + Math.sin(x / 5 / Z) * 1.5) * Z) sim.pw[y * GW + x] = 1; } // the tide has been in
     this.things = []; for (const t of level.things || []) this.bury(...(Array.isArray(t) ? t : [t]));
     // The belt: places that roll along evenly, some of them out of sight, each with a bucket or free.
-    const o = this.rules; this.ids = this.paid = this.last = 0; this.near = new Int32Array(8); this.coming = null; this.next = deal(sim.layers, o, o.seed ?? (level.endless ? seed : level.n * 7 + level.world * 100)); this.places = Array(o.belt).fill(null); this.loop = Math.max(GW + 2 * EDGE, o.belt * PITCH) + o.far; this.roll = EDGE + GW * .06; this.speed = o.speed * 1.2 * Z / 2;
+    const o = this.rules; this.ids = this.paid = this.last = 0; this.near = new Int32Array(8); this.coming = null; this.deep = -1; this.next = deal(sim.layers, o, o.seed ?? (level.endless ? seed : level.n * 7 + level.world * 100)); this.places = Array(o.belt).fill(null); this.loop = Math.max(GW + 2 * EDGE, o.belt * PITCH) + o.far; this.roll = EDGE + GW * .06; this.speed = o.speed * 1.2 * Z / 2;
     for (let i = o.belt - 1; i >= 0; i--) this.places[i] = this.fresh(); this.move();
     this.total = this.left = sim.picLeft; this.score = 0; this.full = 0; this.streak = 0; this.lastFull = -999; this.used = { pinch: 0, tilt: 0, swap: 0 }; this.found = 0;
+    this.room = sim.room = ROOM * this.rules.counter; this.limit = Math.round(GH - (GH - LIMIT) * this.rules.counter); // how much the counter holds, and the row up to which that is
     this.charge = { pinch: 0, tilt: 0, swap: .5, ...level.charge }; this.fill = 0; this.peak = 0; this.danger = 0; this.over = 0; this.state = 'play'; this.stars = 0; this.rescued = false; this.par = level.par || [.45, .7];
     sim.take = (place, color, glow) => this.take(place, color, glow); sim.events.length = 0;
   }
@@ -88,14 +89,18 @@ export class Game {
     for (let y = 2; y < PH; y += 4) for (let x = 2; x < GW; x += 4) { const i = y * GW + x; if (a[i] === 10 && (open(x, y + d) || open(x - d, y) || open(x + d, y) || open(x, y - d))) n[pc[i]] += 16; } return n;
   }
   // Is there anything for this colour: on the counter, or within reach?
+  // So much of the counter is covered with it that its bucket has to come now.
+  heaped(k) { return this.sim.lies[k] > this.room * this.rules.help; }
+  // Not before the next picture.
+  early(k) { const { sim } = this, n = sim.count[sim.layer]; return !!n && n[k] < 300 && sim.loose[k] < 300; }
   wanted(k) { return this.sim.lies[k] > 300 || this.near[k] > 400; }
   // The belt always carries a mix, and something for the sand that's there. What the player has seen waiting keeps its place; behind that the best one moves up.
-  // The order of the queue counts as well: it's the one in which the picture comes apart from below.
+  // A colour that covers a good part of the counter gets a bucket soon, always. How far it goes along with the player beyond that is up to the level (mix). The order of the queue counts as well: it's the one in which the picture comes apart from below.
   line() {
-    const q = this.next, { lies } = this.sim; let known = false;
+    const q = this.next, { lies } = this.sim, help = 1 - 2 * this.rules.mix; let known = false;
     for (let p = 0; p < SHOW && p < q.length; p++) {
       if (q[p].seen) continue; if (!known) { this.reach(); known = true; } let best = p, top = -1e9; const mine = [...this.belt, ...q.slice(0, p)].slice(-this.rules.belt), use = mine.some(b => !b.chained && this.wanted(b.color));
-      for (let i = p; i < q.length; i++) { const b = q[i], n = mine.filter(o => o.color === b.color).length, s = (p - i) * .45 - [0, 2.5, 9, 30, 60][Math.min(4, n)] + (b.chained ? mine.some(o => o.chained) ? -12 : 0 : (this.wanted(b.color) ? use ? n ? 1 : 5 : 12 : 0) + Math.min(2, Math.max(0, lies[b.color] - n * 2000) / 2500)); if (s > top) { top = s; best = i; } }
+      for (let i = p; i < q.length; i++) { const b = q[i], n = mine.filter(o => o.color === b.color).length, s = (p - i) * .45 - [0, 2.5, 9, 30, 60][Math.min(4, n)] + (b.chained ? mine.some(o => o.chained) ? -12 : 0 : (this.wanted(b.color) ? use ? (n ? 1 : 5) * help : 12 : 0) + Math.min(3, Math.max(0, lies[b.color] - n * 2000) / 2000) * help + (!n && this.heaped(b.color) ? 7 : 0)) - (this.early(b.color) ? 10 : 0); if (s > top) { top = s; best = i; } }
       if (best !== p) q.splice(p, 0, q.splice(best, 1)[0]); q[p].seen = true;
     }
   }
@@ -103,8 +108,8 @@ export class Game {
   move() { const L = this.loop, n = this.places.length; this.sim.open(this.places.map((b, i) => { if (!b) return null; b.x = ((this.roll + i * L / n) % L + L) % L - EDGE; return b.chained || b.have >= b.need ? null : { color: b.color, from: b.x - REACH, to: b.x + REACH }; })); }
   turn() {
     const { sim } = this, L = this.loop, n = this.places.length, at = i => Math.floor((this.roll + i * L / n) / L), was = this.places.map((_, i) => at(i)); this.roll += this.speed;
-    for (let i = 0; i < n; i++) if (at(i) !== was[i] && this.next.length) { // comes round on the left: a free place gets a bucket, and if nothing on the belt is of any use just now, this one trades places with one that is
-      const old = this.places[i]; if (old) { this.reach(); const j = this.next.findIndex(b => !b.chained && this.wanted(b.color)); if (j < 0 || this.belt.some(b => !b.chained && this.wanted(b.color))) continue; this.next.unshift(...this.next.splice(j, 1)); this.places[i] = null; }
+    for (let i = 0; i < n; i++) if (at(i) !== was[i] && this.next.length) { // comes round on the left: a free place gets a bucket, and a useless one trades places if nothing on the belt is of any use, or if a colour heaps up that has no bucket there
+      const old = this.places[i]; if (old) { this.reach(); if (!old.chained && this.wanted(old.color)) continue; const on = f => this.belt.some(b => !b.chained && f(b.color)), need = [1, 2, 3, 4, 5, 6].filter(k => this.heaped(k) && !on(c => c === k)), ok = b => !b.chained && (need.length ? need.includes(b.color) : this.wanted(b.color)), j = !need.length && on(k => this.wanted(k)) ? -1 : this.next.findIndex(ok); if (j < 0) continue; this.next.unshift(...this.next.splice(j, 1)); this.places[i] = null; }
       const b = this.places[i] = this.fresh(); if (old) { old.seen = false; this.next.splice(Math.min(this.next.length, SHOW), 0, old); } sim.emit({ t: 'enter', id: b.id, swapped: !!old });
     }
     if (this.belt.length && this.belt.every(b => b.chained) && (!this.next.length || this.belt.length === n)) { const b = this.belt.sort((a, b) => a.chained - b.chained)[0]; this.unchain(b, b.chained); } // never locked in
@@ -142,7 +147,7 @@ export class Game {
   step() {
     const sim = this.sim; if (this.state !== 'lost') this.turn(); sim.step(); if (this.state !== 'play') return; if (this.things.length) this.treasure();
     if (this.paid) { for (const k in TOOLS) this.charge[k] = Math.min(1, this.charge[k] + this.paid / TOOLS[k].cost); this.paid = 0; }
-    this.fill = sim.pile / ROOM; this.peak = Math.max(this.peak, Math.min(1, this.fill)); this.danger += (Math.max(0, Math.min(1, ((sim.pile + sim.air) / ROOM - .45) / .5)) - this.danger) * .1;
+    this.fill = sim.pile / this.room; this.peak = Math.max(this.peak, Math.min(1, this.fill)); this.danger += (Math.max(0, Math.min(1, ((sim.pile + sim.air) / this.room - .45) / .5)) - this.danger) * .1;
     if (this.level.endless) this.more();
     else if (!this.left) { this.state = 'won'; this.danger = 0; this.stars = this.rescued ? 1 : this.peak <= this.par[0] ? 3 : this.peak <= this.par[1] ? 2 : 1; this.score = Math.round(this.score); return; }
     else if (!sim.layers[sim.layer]) { if (!this.last) { this.last = sim.t; } if (sim.t - this.last > 40 && sim.glowing.every((n, k) => n === sim.loose[k])) this.last = sim.t; else if (sim.t - this.last === 40) sim.send(); } // the last picture is gone: whatever still lies there pays itself in
@@ -151,10 +156,11 @@ export class Game {
   // A treasure that gets to the floor fills the emptiest tool.
   treasure() { let n = 0; for (const g of this.things) n += g.have = this.sim.things.filter(o => o.type === g.type && o.got).length; if (n > this.found) { this.found = n; this.score += 100; const k = Object.keys(TOOLS).sort((a, b) => this.charge[a] - this.charge[b])[0]; this.charge[k] = 1; } }
 
-  // Endless: as soon as the last picture is being rubbed, another one is hung behind it, with its own buckets.
+  // Endless: as soon as the last picture is being rubbed, another one is hung behind it, with its own buckets. The belt follows you less and less, and the counter gets smaller.
   more() {
-    const { sim } = this, m = this.coming; if (!m) { if (sim.t % 30 === 0 && sim.layer >= sim.layers.length - 1) this.coming = { n: this.hung, pic: this.picture() }; return; } // one step per tick, so that no tick takes long
-    const { n } = m; if (!m.queue) { const o = { ...this.rules, size: Math.max(6, this.rules.size - n * .15), mix: Math.min(.8, .1 + n * .05), hide: Math.min(.6, n * .07), chain: n > 4 ? 1 + n % 3 : 0 }; m.queue = deal([m.pic], o, this.seed + n); return; }
+    const { sim } = this, m = this.coming, l = sim.layer; if (l !== this.deep) { this.deep = l; const o = this.rules; o.help = Math.min(.95, .35 + l * .08); o.mix = Math.min(1, .2 + l * .12); this.room = sim.room = ROOM * (o.counter = Math.max(.34, 1 - l * .06)); this.limit = Math.round(GH - (GH - LIMIT) * o.counter); } // every picture a little harder
+    if (!m) { if (sim.t % 30 === 0 && sim.layer >= sim.layers.length - 1) this.coming = { n: this.hung, pic: this.picture() }; return; } // one step per tick, so that no tick takes long
+    const { n } = m; if (!m.queue) { const o = { ...this.rules, size: Math.max(6, this.rules.size - n * .15), hide: Math.min(.6, n * .07), chain: n > 4 ? 1 + n % 3 : 0 }; m.queue = deal([m.pic], o, this.seed + n); return; }
     this.coming = null; this.speed = Math.min(1.4, 1 + n * .03) * this.rules.speed * 1.2 * Z / 2; const was = sim.picLeft; sim.lay(m.pic); this.next.push(...m.queue); const add = sim.picLeft - was; this.total += add; this.left += add; if (n % 2) this.bury(['coin', 'pearl', 'gem', 'shell', 'key'][n % 5], sim.layers.length - 1);
   }
 }

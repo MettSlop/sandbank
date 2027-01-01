@@ -21,7 +21,7 @@ export class Sim {
     this.layers = []; this.count = []; this.first = []; this.picLeft = 0;        // count[layer][colour]: still in the picture
     this.layer = -1; this.wait = 0; this.fall = 0; this.cut = false; this.hold = []; this.drip = []; // the picture that can be rubbed now; waiting for the next; falling apart; something was cut; where it's held
     this.loose = new Int32Array(10); this.glowing = new Int32Array(10); this.shining = 0; this.pile = 0; this.air = 0; this.lies = new Int32Array(8); // pile: lies on the counter (lies: by colour). air: on its way down
-    this.things = []; this.events = []; this.tiltT = 0; this.awake = 0; this.t = 0; this.lost = 0; this.noped = -99;
+    this.shake = false; this.room = Infinity; this.things = []; this.events = []; this.tiltT = 0; this.awake = 0; this.t = 0; this.lost = 0; this.noped = -99;
     this.r = this.tiltNow = .5; this.r = (seed * 2654435761) | 0; this.tiltNow = 0; // born as fractions: changing kind later would make the engine throw its fast code away in the middle of a game
     this.g = gravity; this.acc = 3.2 * Z * gravity; this.max = Math.min(900, Math.round(76 * Z * Math.sqrt(gravity)));
     this.lo = new Int16Array(GH).fill(GW); this.hi = new Int16Array(GH).fill(-1); this.lo2 = new Int16Array(GH); this.hi2 = new Int16Array(GH); // the part of each row that may still move
@@ -58,7 +58,12 @@ export class Sim {
   next() {
     const { a } = this; if (!this.layers[this.layer + 1]) { this.place(this.layer + 1); this.emit({ t: 'bare' }); return; }
     this.wait++; if (this.wait % 3) return; let i = 0; while (i < P && (a[i] === EMPTY || a[i] === WALL)) i++;
-    if (i === P) { this.place(this.layer + 1); this.emit({ t: 'shown', layer: this.layer }); } else if (this.wait > 30) this.level();
+    if (i === P) { this.shake = false; this.place(this.layer + 1); this.emit({ t: 'shown', layer: this.layer }); } else if (this.wait > 30) { this.level(); this.clear(this.wait > 150); }
+  }
+  // Nothing may stay behind on brass: it gets slippery. What still hangs on after a while is brought down by hand.
+  clear(now) {
+    this.shake = true; this.wake(); if (!now) return; const { a } = this; let x = 0, y = PH + 2;
+    for (let i = 0; i < P; i++) if (a[i] && a[i] <= SILT) { while (y < GH && a[y * GW + x]) if (++x === GW) { x = 0; y++; } if (y === GH) return; this.move(i, y * GW + x); this.touch(x, y); }
   }
   // Heaps that reach up into the picture spread to where there is room.
   level() {
@@ -82,12 +87,12 @@ export class Sim {
     for (let y = low; y >= top; y--) for (let x = a, i = y * GW + a; x <= b; x++, i++) {
       const k = c[i]; if (k === WALL || k === THING) continue;
       const q = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / len)), ex = x - x0 - q * dx, ey = y - y0 - q * dy, r = size - (k === SOLID ? (pv[i] * 7 & 15) * .11 * Z : 0); if (ex * ex + ey * ey > r * r) continue;
-      if (k === SOLID) { seen[i] = mark; solid = true; continue; } list[end++] = i;
+      if (k === SOLID) { seen[i] = mark; solid = true; continue; } if (k && !u[i]) seen[i] = mark; else list[end++] = i; // loose sand that lies still is no way in by itself, but the finger gets through it
       if (push && k && x + push >= 0 && x + push < GW && c[i + push] === 0) { u[i] = Math.min(140, 40 + Math.abs(dx) * 8) << 3 | (push > 0 ? 2 : 1); this.touch(x, y); this.awake = 4; } // sweeps loose sand off a ledge
     }
     if (!solid) return 0; if (!end) { if (t - this.noped > 18) { this.noped = t; this.emit({ t: 'nope', x: x1, y: y1 }); } return 0; } // in the middle of untouched sand there is no way in
     const open = end; for (let h = 0; h < end; h++) { const i = list[h], x = i % GW; for (let q = 0; q < 4; q++) { const j = q === 0 ? i - GW : q === 1 ? i + GW : q === 2 ? (x ? i - 1 : -1) : x < GW - 1 ? i + 1 : -1; if (j >= 0 && j < N && seen[j] === mark) { seen[j] = 0; list[end++] = j; } } }
-    for (let h = open; h < end; h++) { const i = list[h]; if (pw[i]) { if (pw[i] === 1) { pw[i] = 2; drip.push(i); this.picDirty = true; } continue; } const k = pc[i]; if (this.loosen(i)) { n++; by[k]++; sx += i % GW; sy += i / GW | 0; } }
+    for (let h = open; h < end; h++) { const i = list[h]; if (c[i] !== SOLID) continue; if (pw[i]) { if (pw[i] === 1) { pw[i] = 2; drip.push(i); this.picDirty = true; } continue; } const k = pc[i]; if (this.loosen(i)) { n++; by[k]++; sx += i % GW; sy += i / GW | 0; } }
     if (drip.length) { this.drip.push({ t: t + DRIP, list: drip }); this.emit({ t: 'wet', x: x1, y: y1, color: pc[drip[0]], n: drip.length }); }
     if (n) this.emit({ t: 'rub', x: sx / n, y: sy / n, color: by.indexOf(Math.max(...by)), n }); return n + drip.length;
   }
@@ -120,7 +125,7 @@ export class Sim {
 
   // ---------------------------------------------------------------- treasures
   // Behind picture depth-1. Comes free once it is uncovered, lies on what's solid and sinks through what's loose.
-  addThing(type, x, y, depth = 1) { const { w, h } = THINGS[type], o = { type, x: Math.max(0, Math.min(GW - w, x | 0)), y: Math.max(0, Math.min(PH - h, y | 0)), w, h, depth, free: false, got: false, vy: 0, go: 0 }; this.things.push(o); return o; }
+  addThing(type, x, y, depth = 1) { const { w, h } = THINGS[type], o = { type, x: Math.max(0, Math.min(GW - w, x | 0)), y: Math.max(0, Math.min(PH - h, y | 0)), w, h, depth, free: false, got: false, loose: false, vy: 0, go: 0, held: 0 }; this.things.push(o); return o; }
   covered(o) { let n = 0, all = 0; for (let y = o.y + 2; y < o.y + o.h - 2; y += 3) for (let x = o.x + 2; x < o.x + o.w - 2; x += 3) { all++; if (this.pc[y * GW + x] && this.pd[y * GW + x] < o.depth) n++; } return n / all; }
   paint(o, k) { for (let y = o.y; y < Math.min(GH, o.y + o.h); y++) this.a.fill(k, y * GW + o.x, y * GW + o.x + o.w); }
   blocked(o, dx, dy) { const c = this.a, x0 = o.x + dx, y0 = o.y + dy; if (x0 < 0 || x0 + o.w > GW || y0 + o.h > GH) return true; if (dy) { for (let x = x0; x < x0 + o.w; x++) if (c[(y0 + o.h - 1) * GW + x] >= WALL) return true; } else { const x = dx > 0 ? x0 + o.w - 1 : x0; for (let y = y0; y < y0 + o.h; y++) if (c[y * GW + x] >= WALL) return true; } return false; }
@@ -138,7 +143,8 @@ export class Sim {
         if (this.t % 6 || this.covered(o) > .12) continue; o.free = true; this.emit({ t: 'free', type: o.type, x: X, y: Y });
         for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) { const i = y * GW + x; this.loosen(i); if (!c[i] || c[i] >= WALL) continue; let j = i - GW; while (j >= 0 && (c[j] || j >= o.y * GW)) j -= GW; if (j >= 0) { this.move(i, j); this.touch(x, j / GW | 0); } else this.pay(i); } this.paint(o, THING); this.wake(); continue;
       }
-      let sand = false; for (let x = o.x; x < o.x + o.w && !sand; x += 2) { const i = (o.y + o.h) * GW + x; sand = i < N && c[i] > 0; }
+      if (o.loose) { o.vy = Math.min(this.max * .8, o.vy + this.acc); o.y = Math.min(GH - o.h, o.y + (o.vy >> 4)); if (o.y + o.h >= GH) { o.got = true; this.wake(); this.emit({ t: 'got', type: o.type, x: X, y: Y }); } continue; } // jammed on brass: slips down in front of everything
+      const at = o.y * GW + o.x; let sand = false; for (let x = o.x; x < o.x + o.w && !sand; x += 2) { const i = (o.y + o.h) * GW + x; sand = i < N && c[i] > 0; }
       o.vy = sand ? Math.min(14 * Z, o.vy + 2) : Math.min(this.max * .8, o.vy + this.acc); let m = (o.vy + (this.rnd() & 15)) >> 4;
       while (m-- > 0) {
         if (o.y + o.h >= GH) { o.got = true; this.paint(o, EMPTY); this.wake(); this.emit({ t: 'got', type: o.type, x: X, y: Y }); break; }
@@ -146,6 +152,7 @@ export class Sim {
         let sum = 0, n = 0; for (let x = o.x; x < o.x + o.w; x++) if (c[(o.y + o.h) * GW + x] >= WALL) { sum += x; n++; } // rolls off an edge, away from where it touches
         const off = X - .5 - sum / n; o.vy = 16; if (Math.abs(off) < 2 || n > o.w * .7) { o.go = 0; break; } o.go = Math.sign(off); for (let q = 0; q < Z && !this.blocked(o, o.go, 0); q++) this.shift(o, o.go, 0); break;
       }
+      if (o.got || o.y * GW + o.x !== at) o.held = 0; else if (++o.held > 70) { let brass = false, solid = false; for (let x = o.x, i = (o.y + o.h) * GW + x; x < o.x + o.w; x++, i++) if (c[i] === WALL) brass = true; else if (c[i] === SOLID) solid = true; if (brass && !solid) { o.loose = true; o.vy = 0; this.paint(o, EMPTY); this.wake(); } }
     }
   }
 
@@ -178,7 +185,7 @@ export class Sim {
   touch(x, y) { const { lo, hi } = this, a = x - FAR, b = x + FAR; if (a < lo[y]) lo[y] = a; if (b > hi[y]) hi[y] = b; if (y) { if (a < lo[y - 1]) lo[y - 1] = a; if (b > hi[y - 1]) hi[y - 1] = b; } } // only around x,y
   move(i, j) { const { a: c, v, u, f, w } = this; c[j] = c[i]; v[j] = v[i]; u[j] = u[i]; f[j] = f[i]; w[j] = w[i]; c[i] = f[i] = w[i] = 0; u[i] = 0; }
   flow() {
-    const { a: c, v, u, f, w, max, lo, hi, lo2, hi2, acc, slot } = this, step = Math.max(1, Math.round(acc)), part = this.t * 7 & 15, light = this.g < .8, pull = light ? 48 : 64, soft = (light ? .45 : .65) * 65536;
+    const { shake, a: c, v, u, f, w, max, lo, hi, lo2, hi2, acc, slot } = this, step = Math.max(1, Math.round(acc)), part = this.t * 7 & 15, light = this.g < .8, pull = light ? 48 : 64, soft = (light ? .45 : .65) * 65536;
     lo2.set(lo); hi2.set(hi); lo.fill(GW); hi.fill(-1); let moved = 0, r = this.r;
     for (let y = bottom; y >= 0; y--) {
       const from = Math.max(0, Math.min(lo[y], lo2[y])), to = Math.min(GW - 1, Math.max(hi[y], hi2[y])); if (from > to) continue;
@@ -195,8 +202,8 @@ export class Sim {
           const L = x > 0 && c[i - 1] === 0, R = x < GW - 1 && c[i + 1] === 0; if (!L && !R) { if (nu) u[i] = 0; continue; }
           r = (Math.imul(r, 1664525) + 1013904223) | 0; const luck = r >>> 16; let a = WAY[nu & 3] || (r & 32768 ? 1 : -1);
           if (!floor) {
-            const look = (v[i] * 11 & 255) < (low ? 90 : 60) ? 3 : low || (v[i] & 1) ? 2 : 1; // some grains roll further than others: no stairs
-            if (sp < 8 && luck > soft) { let can = false; for (const z of [1, -1]) for (let q = 1; q <= look; q++) { const X = x + z * q; if (X < 0 || X >= GW || c[i + z * q] !== 0) break; if (c[i + z * q + GW] === 0) { can = true; break; } } if (can) { moved++; if (x < a0) a0 = x; if (x > b0) b0 = x; if (x - FAR < lo[y]) lo[y] = x - FAR; if (x + FAR > hi[y]) hi[y] = x + FAR; continue; } if (nu) u[i] = 0; continue; } // lets go a moment later: soft avalanches
+            const look = shake && y < PH ? 7 : (v[i] * 11 & 255) < (low ? 90 : 60) ? 3 : low || (v[i] & 1) ? 2 : 1; // some grains roll further than others: no stairs
+            if (sp < 8 && luck > soft && !(shake && y < PH)) { let can = false; for (const z of [1, -1]) for (let q = 1; q <= look; q++) { const X = x + z * q; if (X < 0 || X >= GW || c[i + z * q] !== 0) break; if (c[i + z * q + GW] === 0) { can = true; break; } } if (can) { moved++; if (x < a0) a0 = x; if (x > b0) b0 = x; if (x - FAR < lo[y]) lo[y] = x - FAR; if (x + FAR > hi[y]) hi[y] = x + FAR; continue; } if (nu) u[i] = 0; continue; } // lets go a moment later: soft avalanches
             for (let m = 1 + (sp >> 4), turned = false; m > 0; m--) {
               let hit = 0; if (yy < bottom) for (let q = 1; q <= look; q++) { const X = xx + a * q; if (X < 0 || X >= GW || c[j + a * q] !== 0) break; if (c[j + a * q + GW] === 0) { hit = q; break; } }
               if (hit) { xx += a * hit; yy++; j += a * hit + GW; if (yy < bottom && c[j + GW] === 0) break; continue; }
@@ -247,8 +254,8 @@ export class Sim {
   step() {
     this.t++; if (this.tiltT) { this.tiltT--; this.tiltNow = this.tiltT ? Math.sin((1 - this.tiltT / 70) * Math.PI * 2) * .8 * (this.tiltT / 70) : 0; }
     while (this.drip.length && this.drip[0].t <= this.t) for (const i of this.drip.shift().list) this.loosen(i);
-    if (this.layers[this.layer]) { const n = this.size(this.layer, true); if (!n) this.next(); else if (this.fall) this.crumble(); else if (this.t % 5 === 0 && this.cut) { this.check(); if (n <= this.size(this.layer) * WORN) this.crumble(); } }
-    if (this.things.length) this.treasures();
+    if (this.layers[this.layer]) { const n = this.size(this.layer, true); if (!n) this.next(); else if (this.fall) this.crumble(); else if (this.t % 5 === 0) { if (this.cut) this.check(); if (n <= this.size(this.layer) * WORN) { let all = n; for (let k = 1; k < 7; k++) all += this.loose[k]; if (all < this.room * .85 || n < this.size(this.layer) * .025) this.crumble(); } } } // the rest only comes down by itself once there's room for it
+    if (this.things.length) this.treasures(); if (this.layer >= this.layers.length && this.layers.length && this.t % 3 === 0 && ++this.wait > 15 && this.wait < 400) this.clear(this.wait > 90); // after the last picture as well
     if (this.awake > 0) { const n = this.seek() + this.flow() + this.slump(); this.awake = n ? 4 : this.awake - 1; }
     if (this.t % 5 === 0) this.weigh();
   }

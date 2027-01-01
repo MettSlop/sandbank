@@ -323,7 +323,7 @@ const MOTE = HEAD + `uniform vec3 uGlow; uniform float uWater; in float vA; out 
 void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);float m=exp(-r*r*4.)-.018;float ring=uWater*.5*exp(-pow((r-.72)*7.,2.));o=vec4(pow(uGlow,vec3(.45))*max(m+ring,0.)*vA*.3,0);}`;
 
 const GLASS = HEAD + `
-uniform sampler2D uPane,uNear,uFar; uniform float uDanger,uPulse,uTilt,uPx,uT; uniform vec3 uGlow,uTint; in vec2 vUv; out vec4 o;
+uniform sampler2D uPane,uNear,uFar; uniform float uDanger,uPulse,uTilt,uPx,uT,uLimit; uniform vec3 uGlow,uTint; in vec2 vUv; out vec4 o;
 void main(){
   vec2 g=vUv*G; vec4 p=texture(uPane,vUv); float win=texture(uPane,vUv+vec2(uTilt*.09,0.)).g;
   vec3 near=texture(uNear,vUv).rgb,far=texture(uFar,vUv).rgb,bl=near*.24+far*.55;
@@ -333,7 +333,7 @@ void main(){
   a+=mix(vec3(1),sky,.6)*win*(.044+.03*p.b)+sky*p.b*.012;
   float al=p.a*.8;
   // the limit: a dashed line etched in the glass
-  float k=g.y-${LIMIT / U}.,ly=abs(k); float dash=smoothstep(.3,.3+.5/uPx,abs(fract(g.x/5.)-.5));
+  float k=g.y-uLimit,ly=abs(k); float dash=smoothstep(.3,.3+.5/uPx,abs(fract(g.x/5.)-.5));
   float beat=uDanger*(.62+.38*uPulse);
   if(ly<9.){ float l=sat((.24-ly)*uPx+.5)*dash; vec3 w=mix(vec3(1.,.95,.85)*.30,vec3(1.,.50,.36)*1.05,sat(beat*1.5)); a+=w*l+vec3(1.,.28,.18)*exp(-ly*.75)*beat*.42; al+=l*.1; }
   if(uDanger>0.){ // the counter heats up
@@ -594,7 +594,8 @@ export class SandView {
   shine() { this.sweepT = 1e-3; }
 
   // brush: { x, y, down } in grains, or null. down = rubbing, otherwise just pointing
-  draw(sim, t, { brush = null, danger = 0 } = {}) {
+  draw(sim, t, { brush = null, danger = 0, limit = LIMIT } = {}) {
+    if (limit !== this.limit) { this.limit = limit; this.calm = 0; } // where the counter is full, per level
     if (this.lost) return; this.pace(); const q = this.touch; this.tick = (this.tick || 0) + 1;
     if (sim.busy !== false || this.sim !== sim) this.calm = 0; else this.calm++;
     if (this.calm > 40 && !sim.picDirty && this.baked && !brush && q.a < 0.01 && this.open === 1 && !this.sweepT && danger < 0.05 && (this.skip = !this.skip)) return; // nothing moves: half the frames will do
@@ -617,7 +618,7 @@ export class SandView {
     this.use('mote', { ...s }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.POINTS, 0, 20);
     (sim.things || []).forEach((o, i) => { const z = THINGS[o.type], tex = this.thingTex[o.type], m = 2 * U; if (!z || !tex || o.got) return; this.use('sprite', { ...s, uFlip: 1, uTex: tex, uBox: [o.x - m, o.y - m, z.w + 2 * m, z.h + 2 * m], uSeed: i * 0.37, uTop: o.free === false ? this.deep - o.depth + 0.6 : 99 }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); });
     this.tilt = (this.tilt || 0) + ((sim.tiltNow || 0) - (this.tilt || 0)) * Math.min(1, dt * 8);
-    this.pass('glass', null, { ...s, uPane: this.pane, uDanger: danger, uPulse: beat, uTilt: this.tilt });
+    this.pass('glass', null, { ...s, uPane: this.pane, uDanger: danger, uPulse: beat, uTilt: this.tilt, uLimit: this.limit / U });
     gl.disable(gl.BLEND);
   }
   // The small passes for loose sand: colour, curtain, four sizes of softness, shape, glow

@@ -35,7 +35,7 @@ afar, thousands of tiny grains up close. Not gravel, not beads, no outlines. Fal
 | id | place | light | what's new |
 |---|---|---|---|
 | beach | North Sea beach, wicker beach chairs, dune grass | golden morning | the basics, then a hidden second picture, then treasures buried in it |
-| harbour | small harbour, lighthouse, crates, nets | pink dusk, lamps on | wet sand that needs two rubs, buckets chained until others are full |
+| harbour | small harbour, lighthouse, crates, nets | pink dusk, lamps on | wet sand that takes a moment to let go, buckets chained until others are full |
 | desert | dunes, arches, cacti, a tiny bank tent | white-hot to orange | brass pegs and funnels the sand runs over, buckets that hide their colour until they arrive |
 | deepsea | sea floor, corals, sunken safe, light shafts | teal, glowing | three pictures deep, slow falling |
 | moon | moon dust, little lander made of a safe, blue planet above | black sky, hard sun | low gravity, everything together |

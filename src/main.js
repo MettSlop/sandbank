@@ -1,6 +1,6 @@
 // Wires rules, picture and interface together.
 import { WORLDS, GW, GH, PH, THINGS, TOOLS } from './data.js';
-import { Game } from './rules.js';
+import { Game, warmUp } from './rules.js';
 import { LEVELS, endless } from './levels.js';
 import { loadPics } from './pics.js';
 import { SandView } from './render.js';
@@ -106,7 +106,7 @@ function frame(now) {
   }
   shake = Math.max(0, shake - dt * 3.2); const tilt = (game.sim.tiltNow || 0) * 5, s = shake * shake * 3;
   $('#stage').style.transform = tilt || s > .02 ? `translate(${(Math.random() - .5) * s}px,${(Math.random() - .5) * s}px) rotate(${tilt}deg)` : '';
-  view.draw(game.sim, now / 1000, { brush: paused ? null : brush, danger: game.danger });
+  view.draw(game.sim, now / 1000, { brush: paused ? null : brush, danger: game.danger, limit: game.limit });
 }
 function party() { crab.play('cheer'); const r = canvas.getBoundingClientRect(), s = WORLDS[world].sand; for (let i = 0; i < 160; i++) setTimeout(() => fx.spark(r.left + Math.random() * r.width, r.top + r.height * (.2 + Math.random() * .6), s[Math.random() * s.length | 0][2], 1.5), i * 9); }
 
@@ -115,4 +115,5 @@ addEventListener('keydown', e => { if (e.key === 'Escape') arming ? disarm() : g
 addEventListener('contextmenu', e => e.preventDefault());
 
 ui.show('title'); fit(); requestAnimationFrame(frame);
+setTimeout(() => (window.requestIdleCallback || setTimeout)(() => game || warmUp?.()), 1200); // the sand's code gets fast while nobody is waiting for it
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
