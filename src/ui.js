@@ -190,7 +190,7 @@ export class UI {
       box.insertAdjacentHTML('beforeend', `<div class="goal thing" data-type="${o.type}"><span class="ico">${pic('vault/' + o.type)}</span><b></b><svg class="tick" viewBox="0 0 40 40"><path d="M9 21l8 8 15-18"/></svg></div>`);
     }
     if (night) { if (this.hung?.g !== g || g.left > this.hung.left) this.hung = { g, all: g.left }; this.hung.left = g.left; } // a fresh picture was hung behind this one
-    const gone = night ? 1 - g.left / this.hung.all : g.total ? 1 - g.left / g.total : 0, pct = night ? 'No. ' + Math.max(1, (g.shownPics || 2) - 1) : (g.left > 0 ? Math.min(99, Math.floor(gone * 100)) : 100) + '%'; this.tube.style.transform = `scaleX(${gone.toFixed(4)})`;
+    const gone = night ? 1 - g.left / this.hung.all : g.total ? 1 - g.left / g.total : 0, pct = night ? 'No. ' + (g.sim.layer + 1) : (g.left > 0 ? Math.min(99, Math.floor(gone * 100)) : 100) + '%'; this.tube.style.transform = `scaleX(${gone.toFixed(4)})`;
     if (pct !== this.pct) { this.pct = pct; $('.paidin b', box).textContent = pct; $('.paidin small', box).textContent = night ? 'tonight' : g.left ? 'paid in' : 'all paid in'; }
     things.forEach((o, i) => {
       const have = Math.min(o.have, o.need), now = `${have}/${o.need}`, was = this.had[i]; if (now === was) return; this.had[i] = now; const el = box.children[i + 1], done = have >= o.need;

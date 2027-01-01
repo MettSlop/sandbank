@@ -207,7 +207,7 @@ def land():
     for p, t in prints():
         a, b = np.searchsorted(-u, [-1 / (p[1] - .4), -1 / (p[1] + .4)]); c, d = np.searchsorted(r, [(p[0] - .4) / p[1], (p[0] + .4) / p[1]])
         x, y = X[a:b, c:d] - p[0], Y[a:b, c:d] - p[1]; f = (x * t[0] + y * t[1]) / .165; s = (x * -t[1] + y * t[0]) / (.066 * (1 + .25 * f)); q = np.sqrt(np.minimum(f * f + s * s, 9)); Z[a:b, c:d] += -.045 * sstep(1.1, .55, q) + .016 * np.exp(-((q - 1.35) / .3) ** 2)
-    d = Y - shore(X) + .9 * (fbm(X * .35, Y * .2, 3, 6) - .5); wet = sstep(-6.5, -1.0, d + 1.6 * (fbm(X * .5, Y * .9, 3, 16) - .5))
+    d = Y - shore(X) + .9 * (fbm(X * .35, Y * .2, 3, 6) - .5); wet = sstep(-6.5, -1.0, d + 1.6 * (fbm(X * .5, Y * .9, 3, 16) - .5)) * sstep(SEA + .85, SEA + .45, Z)
     m, t, i = new('sand', rough=.95); o, w = obj(t), att(t, 'v'); a = tex(t, o, .9, 6, .6); b = tex(t, o, 55, 3, .7); g = tex(t, o, 260, 2, .6)
     c = ramp(t, mth(t, 'ADD', mth(t, 'MULTIPLY', a, .6), mth(t, 'ADD', mth(t, 'MULTIPLY', b, .25), mth(t, 'MULTIPLY', g, .2))), [(.38, '#C6A078'), (.50, '#E5C9A0'), (.62, '#FAEACB')])
     c = mixc(t, w, c, mixc(t, 1, c, lin('#8F7C68'), 'MULTIPLY')); link(t, c, i['Base Color']); link(t, rng_(t, w, .25, .95, .95, .09), i['Roughness']); link(t, mth(t, 'MULTIPLY', w, .6), i['Coat Weight']); i['Coat Roughness'].default_value = .04

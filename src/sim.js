@@ -58,12 +58,15 @@ export class Sim {
   next() {
     const { a } = this; if (!this.layers[this.layer + 1]) { this.place(this.layer + 1); this.emit({ t: 'bare' }); return; }
     this.wait++; if (this.wait % 3) return; let i = 0; while (i < P && (a[i] === EMPTY || a[i] === WALL)) i++;
-    if (i === P) { this.shake = false; this.place(this.layer + 1); this.emit({ t: 'shown', layer: this.layer }); } else if (this.wait > 30) { this.level(); this.clear(this.wait > 150); }
+    if (i === P) { this.shake = false; this.place(this.layer + 1); this.emit({ t: 'shown', layer: this.layer }); } else if (this.wait > 30) { // only as much as the counter can take, and in a steady rain
+      this.level(); let low = 0; for (let j = P; j < N; j++) if (a[j] && a[j] <= SILT && !this.f[j]) low++; const free = this.room * .75 - Math.max(low, this.pile) - this.air;
+      if (free > 0) this.clear(this.wait > 90, Math.min(free, GW)); else this.shake = false;
+    }
   }
   // Nothing may stay behind on brass: it gets slippery. What still hangs on after a while is brought down by hand.
-  clear(now) {
+  clear(now, free = Infinity) {
     this.shake = true; this.wake(); if (!now) return; const { a } = this; let x = 0, y = PH + 2;
-    for (let i = 0; i < P; i++) if (a[i] && a[i] <= SILT) { while (y < GH && a[y * GW + x]) if (++x === GW) { x = 0; y++; } if (y === GH) return; this.move(i, y * GW + x); this.touch(x, y); }
+    for (let i = 0; i < P; i++) if (a[i] && a[i] <= SILT) { if (free-- <= 0) break; while (y < GH && a[y * GW + x]) if (++x === GW) { x = 0; y++; } if (y === GH) return; this.move(i, y * GW + x); this.touch(x, y); }
   }
   // Heaps that reach up into the picture spread to where there is room.
   level() {
@@ -254,7 +257,7 @@ export class Sim {
   step() {
     this.t++; if (this.tiltT) { this.tiltT--; this.tiltNow = this.tiltT ? Math.sin((1 - this.tiltT / 70) * Math.PI * 2) * .8 * (this.tiltT / 70) : 0; }
     while (this.drip.length && this.drip[0].t <= this.t) for (const i of this.drip.shift().list) this.loosen(i);
-    if (this.layers[this.layer]) { const n = this.size(this.layer, true); if (!n) this.next(); else if (this.fall) this.crumble(); else if (this.t % 5 === 0) { if (this.cut) this.check(); if (n <= this.size(this.layer) * WORN) { let all = n; for (let k = 1; k < 7; k++) all += this.loose[k]; if (all < this.room * .85 || n < this.size(this.layer) * .025) this.crumble(); } } } // the rest only comes down by itself once there's room for it
+    if (this.layers[this.layer]) { const n = this.size(this.layer, true); if (!n) this.next(); else if (this.fall) this.crumble(); else if (this.t % 5 === 0) { if (this.cut) this.check(); if (n <= this.size(this.layer) * WORN) { let all = n; for (let k = 1; k < 7; k++) all += this.loose[k]; if (all < this.room * .85 || n < this.size(this.layer) * .025 && this.pile + this.air + n < this.room * .85) this.crumble(); } } } // the rest only comes down by itself once there's room for it
     if (this.things.length) this.treasures(); if (this.layer >= this.layers.length && this.layers.length && this.t % 3 === 0 && ++this.wait > 15 && this.wait < 400) this.clear(this.wait > 90); // after the last picture as well
     if (this.awake > 0) { const n = this.seek() + this.flow() + this.slump(); this.awake = n ? 4 : this.awake - 1; }
     if (this.t % 5 === 0) this.weigh();

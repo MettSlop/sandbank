@@ -65,7 +65,7 @@ export class Game {
     if (level.wet) { const top = PH * (1 - level.wet); for (let y = 0; y < PH; y++) for (let x = 0; x < GW; x++) if (sim.pc[y * GW + x] && y > top + (Math.sin(x / 11 / Z + seed) * 4 + Math.sin(x / 5 / Z) * 1.5) * Z) sim.pw[y * GW + x] = 1; } // the tide has been in
     this.things = []; for (const t of level.things || []) this.bury(...(Array.isArray(t) ? t : [t]));
     // The belt: places that roll along evenly, some of them out of sight, each with a bucket or free.
-    const o = this.rules; this.ids = this.paid = this.last = this.fed = 0; this.near = new Int32Array(8); this.coming = null; this.deep = -1; this.next = deal(sim.layers, o, o.seed ?? (level.endless ? seed : level.n * 7 + level.world * 100)); this.places = Array(o.belt).fill(null); this.loop = Math.max(GW + 2 * EDGE, o.belt * PITCH) + o.far; this.roll = EDGE + GW * .06; this.speed = o.speed * 1.2 * Z / 2;
+    const o = this.rules; this.ids = this.paid = this.last = 0; this.stream = 1200; this.near = new Int32Array(8); this.coming = null; this.deep = -1; this.next = deal(sim.layers, o, o.seed ?? (level.endless ? seed : level.n * 7 + level.world * 100)); this.places = Array(o.belt).fill(null); this.loop = Math.max(GW + 2 * EDGE, o.belt * PITCH) + o.far; this.roll = EDGE + GW * .06; this.speed = o.speed * 1.2 * Z / 2;
     for (let i = o.belt - 1; i >= 0; i--) this.places[i] = this.fresh(); this.move();
     this.total = this.left = sim.picLeft; this.score = 0; this.full = 0; this.streak = 0; this.lastFull = -999; this.used = { pinch: 0, tilt: 0, swap: 0 }; this.found = 0;
     this.room = sim.room = ROOM * this.rules.counter; this.limit = Math.round(GH - (GH - LIMIT) * this.rules.counter); // how much the counter holds, and the row up to which that is
@@ -108,8 +108,8 @@ export class Game {
   move() { const L = this.loop, n = this.places.length; this.sim.open(this.places.map((b, i) => { if (!b) return null; b.x = ((this.roll + i * L / n) % L + L) % L - EDGE; return b.chained || b.have >= b.need ? null : { color: b.color, from: b.x - REACH, to: b.x + REACH }; })); }
   turn() {
     const { sim } = this, L = this.loop, n = this.places.length, at = i => Math.floor((this.roll + i * L / n) / L), was = this.places.map((_, i) => at(i)); this.roll += this.speed;
-    for (let i = 0; i < n; i++) if (at(i) !== was[i]) { // comes round on the left: a free place gets a bucket, and a useless one trades places if nothing on the belt is of any use, or if a colour heaps up that has no bucket there. Nothing taken for four seconds: then whatever lies on the counter counts, chained or not, so that waiting always helps
-      const old = this.places[i], idle = sim.t - this.fed > 240, lies = k => sim.lies[k] > 300; if (old && idle && lies(old.color)) this.unchain(old, old.chained); if (!this.next.length) continue;
+    for (let i = 0; i < n; i++) if (at(i) !== was[i]) { // comes round on the left: a free place gets a bucket, and a useless one trades places if nothing on the belt is of any use, or if a colour heaps up that has no bucket there. Next to nothing taken for about four seconds (a trickle doesn't count): then whatever lies on the counter counts, chained or not, so that waiting always helps
+      const old = this.places[i], idle = this.stream < 200, lies = k => sim.lies[k] > 300; if (old && idle && lies(old.color)) this.unchain(old, old.chained); if (!this.next.length) continue;
       if (old) { this.reach(); if (!old.chained && (idle ? lies(old.color) : this.wanted(old.color))) continue; const on = f => this.belt.some(b => !b.chained && f(b.color)), need = [1, 2, 3, 4, 5, 6].filter(k => (this.heaped(k) || idle && lies(k)) && !on(c => c === k)), ok = b => !b.chained && (need.length ? need.includes(b.color) : this.wanted(b.color)), q = this.next; let j = !need.length && on(k => this.wanted(k)) ? -1 : q.findIndex(ok); if (j < 0 && idle) j = q.findIndex(b => need.includes(b.color)); if (j < 0) continue; const [b] = q.splice(j, 1); b.id ||= ++this.ids; b.seen = true; this.unchain(b, b.chained); this.next.unshift(b); this.places[i] = null; }
       const b = this.places[i] = this.fresh(); if (old) { old.seen = false; this.next.splice(Math.min(this.next.length, SHOW), 0, old); } sim.emit({ t: 'enter', id: b.id, swapped: !!old });
     }
@@ -147,7 +147,7 @@ export class Game {
 
   step() {
     const sim = this.sim; if (this.state !== 'lost') this.turn(); sim.step(); if (this.state !== 'play') return; if (this.things.length) this.treasure();
-    if (this.paid) { this.fed = sim.t; for (const k in TOOLS) this.charge[k] = Math.min(1, this.charge[k] + this.paid / TOOLS[k].cost); this.paid = 0; }
+    this.stream = Math.min(1200, this.stream * .992 + this.paid); if (this.paid) { for (const k in TOOLS) this.charge[k] = Math.min(1, this.charge[k] + this.paid / TOOLS[k].cost); this.paid = 0; }
     this.fill = sim.pile / this.room; this.peak = Math.max(this.peak, Math.min(1, this.fill)); this.danger += (Math.max(0, Math.min(1, ((sim.pile + sim.air) / this.room - .45) / .5)) - this.danger) * .1;
     if (this.level.endless) this.more();
     else if (!this.left) { this.state = 'won'; this.danger = 0; this.stars = this.rescued ? 1 : this.peak <= this.par[0] ? 3 : this.peak <= this.par[1] ? 2 : 1; this.score = Math.round(this.score); return; }
