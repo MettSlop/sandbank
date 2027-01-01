@@ -92,7 +92,7 @@ export class Belt {
     for (const b of was) { b.el.classList.remove('wait'); this.leave(b, b.src.have >= b.src.need); this.put(b); } const e = 1 - Math.exp(-dt * 8);
     this.waiting.forEach((b, i) => { this.look(b, b.src); this.fill(b, b.src, now); const p = this.slot(i + hold); for (const k of ['x', 'y', 's', 'r']) b[k] = mix(b[k], p[k], e); b.o = Math.min(1, b.o + dt * 4); this.put(b); });
     const more = next.length - n; if (more !== this.moreAt) { this.moreAt = more; this.more.textContent = more > 0 ? '+' + more : ''; }
-    this.slats.style.transform = `translate3d(${(this.off % this.tile - this.tile).toFixed(2)}px,0,0)`; const a = (this.off / (this.wheel / 2) * 57.3 % 360).toFixed(1); for (const w of this.wheels) w.style.transform = `rotate(${a}deg)`; this.fresh = false;
+    this.slats.style.transform = `translate3d(${((this.off % this.tile + this.tile) % this.tile - this.tile).toFixed(2)}px,0,0)`; const a = (this.off / (this.wheel / 2) * 57.3 % 360).toFixed(1); for (const w of this.wheels) w.style.transform = `rotate(${a}deg)`; this.fresh = false;
   }
   // Full: lid on, a hop, and off it rolls over the front. Or just away, if it was sent back.
   leave(b, full) {

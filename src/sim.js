@@ -22,7 +22,7 @@ export class Sim {
     this.layer = -1; this.wait = 0; this.fall = 0; this.cut = false; this.hold = []; this.drip = []; // the picture that can be rubbed now; waiting for the next; falling apart; something was cut; where it's held
     this.loose = new Int32Array(10); this.glowing = new Int32Array(10); this.shining = 0; this.pile = 0; this.air = 0; this.lies = new Int32Array(8); // pile: lies on the counter (lies: by colour). air: on its way down
     this.things = []; this.events = []; this.tiltT = 0; this.awake = 0; this.t = 0; this.lost = 0; this.noped = -99;
-    this.r = this.tiltNow = .5; this.r = (seed * 2654435761) | 0; // born as fractions: changing kind later would make the engine throw its fast code away in the middle of a game
+    this.r = this.tiltNow = .5; this.r = (seed * 2654435761) | 0; this.tiltNow = 0; // born as fractions: changing kind later would make the engine throw its fast code away in the middle of a game
     this.g = gravity; this.acc = 3.2 * Z * gravity; this.max = Math.min(900, Math.round(76 * Z * Math.sqrt(gravity)));
     this.lo = new Int16Array(GH).fill(GW); this.hi = new Int16Array(GH).fill(-1); this.lo2 = new Int16Array(GH); this.hi2 = new Int16Array(GH); // the part of each row that may still move
     this.slot = new Uint8Array(8 * GW); this.was = new Uint8Array(8 * GW); this.from = GW; this.to = -1; // [colour * GW + x]: 1 + place on the belt of the bucket that's open there for that colour

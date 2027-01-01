@@ -7,7 +7,7 @@
  "css/screens.css": "f359759a72",
  "index.html": "a0685dfe93",
  "manifest.webmanifest": "f2a5e4ad3b",
- "src/belt.js": "25a536ec5e",
+ "src/belt.js": "06a9517464",
  "src/crab.js": "af3c641910",
  "src/data.js": "c3372a04f8",
  "src/demo.js": "70d0788e47",
@@ -20,7 +20,7 @@
  "src/render.js": "c2db7efc83",
  "src/rules.js": "0c087fbfdc",
  "src/save.js": "e5388b61f0",
- "src/sim.js": "afc56f647a",
+ "src/sim.js": "c4f422a58a",
  "src/standin.js": "5a74281ddf",
  "src/ui.js": "c45bb9ced4",
  "assets/font/display.woff2": "639d95696d",
@@ -30,6 +30,7 @@
  "app/icon-192.png": "4af52ca5ec",
  "app/icon-512.png": "0882b91e2e",
  "app/mask-512.png": "b0ce0b18c6",
+ "assets/crab/big.webp": "539e245a6d",
  "assets/crab/crab.json": "3150516be3",
  "assets/crab/idle.webp": "79e10ca951",
  "assets/pics/beach.json": "b3ddd19f12",
@@ -81,7 +82,12 @@
  "assets/vault/gem.webp": "8caf5b70f9",
  "assets/vault/key.webp": "6b9568ece5",
  "assets/vault/pearl.webp": "deb8a23f4f",
- "assets/vault/shell.webp": "4e4d398410"
+ "assets/vault/shell.webp": "4e4d398410",
+ "assets/worlds/beach.webp": "e54a946dfd",
+ "assets/worlds/deepsea.webp": "72755c06f8",
+ "assets/worlds/desert.webp": "b6d7dbdc23",
+ "assets/worlds/harbour.webp": "e64232cb63",
+ "assets/worlds/moon.webp": "4a8cf721d5"
 }; /*</files>*/
 const NAME = 'sandbank-', key = f => `${f}?${FILES[f]}`, url = f => new URL(f, registration.scope).href, nap = ms => new Promise(r => setTimeout(r, ms));
 let id = 5381; for (const ch of JSON.stringify(FILES)) id = (id * 33 ^ ch.charCodeAt(0)) >>> 0;
