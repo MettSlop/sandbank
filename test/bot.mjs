@@ -2,7 +2,6 @@
 //   clever  looks at the rim of the picture for the spot that suits the buckets on the belt best, waits when that pays, uses tools in need
 //   casual  thinks a little: goes for colours that are on the belt, sloppily, mostly sees big pieces coming, and stops when the counter looks full
 //   wild    rubs wherever there's something to rub, without a break, and never looks at the belt
-//   crude   a calmer one of those: every half second a stroke at the lowest edge
 //   node test/bot.mjs                     all levels, all three
 //   node test/bot.mjs 13-24 clever 4      levels 13 to 24, 4 games each
 //   node test/bot.mjs endless clever 2
@@ -48,14 +47,10 @@ export class Bot {
     } else if (best === null) { this.wait = 25; this.help(load); return null; } else if (load > .72 && busy > 300) { this.wait = 40 + this.rnd() * 50; return null; } else if (load > .85 && this.help(load)) return null;
     return best;
   }
-  crude() {
-    const { a } = this.g.sim; if (this.g.sim.t % 30 === 0) { let top = -1; for (let x = 8; x < GW - 8; x += 8) { let y = PH - 1; while (y > 2 && a[y * GW + x] !== SOLID) y--; const s = y + this.rnd() * 30; if (y > 2 && s > top) { top = s; this.x = x; this.y = y; this.goal = 0; } } } else if (this.goal === null) return;
-    const q = this.goal++ - 10; this.g.rub(this.x + q * .6 - 6, this.y + 8 - q * .5, this.x + q * .6 - 5.4, this.y + 7.5 - q * .5);
-  }
   help(load) { const g = this.g; if (this.g.sim.shining > 400 && this.g.sim.awake) { this.wait = 10; return true; } if (load > .6 && g.charge.tilt >= 1 && g.use('tilt')) { this.wait = 60; return true; } if (g.charge.swap >= 1 && g.use('swap')) { this.wait = 60; return true; }
     if (g.charge.pinch >= 1) { const c = g.sim.a; for (let i = (GH - 12) * GW; i < c.length; i += 5) if (c[i] && c[i] < 7 && !g.belt.some(b => b.color === c[i] && !b.chained)) { g.use('pinch', i % GW, i / GW | 0); this.wait = 60; return true; } } return false; }
   tick() {
-    const g = this.g; if (g.state !== 'play') return; if (this.how === 'crude') return this.crude(); if (this.wait-- > 0) return; const c = g.sim.a;
+    const g = this.g; if (g.state !== 'play') return; if (this.wait-- > 0) return; const c = g.sim.a;
     if (this.goal === null || c[this.goal] !== SOLID || this.think-- <= 0) { const was = this.goal; this.goal = this.choose(); this.think = this.how === 'clever' ? 12 : 25; if (this.goal === null) return; if (was === null || Math.hypot(this.goal % GW - this.x, (this.goal / GW | 0) - this.y) > 60) { const i = this.goal; this.x = i % GW; this.y = (i / GW | 0) + (c[i + GW] !== SOLID ? 8 : 0); this.wait = this.how === 'wild' ? 5 : 10; return; } } // lifts the finger and puts it down there
     const X = this.goal % GW + (this.how === 'casual' ? (this.rnd() - .5) * 8 : 0), Y = this.goal / GW | 0, d = Math.hypot(X - this.x, Y - this.y), m = Math.min(1, (this.how === 'clever' ? 6 : 8) / (d || 1)), x = this.x + (X - this.x) * m, y = this.y + (Y - this.y) * m; g.rub(this.x, this.y, x, y); this.x = x; this.y = y;
   }
@@ -71,7 +66,7 @@ export function crew(jobs, done) {
   return new Promise(end => { let open = 0; for (let n = 0; n < Math.min(os.cpus().length, jobs.length); n++) { open++; const w = new Worker(new URL(import.meta.url), { workerData: 'bot' }); let job; const next = () => { job = jobs.shift(); if (job) w.postMessage(job); else { w.terminate(); if (!--open) end(); } }; w.on('message', ({ r }) => { done(job, r); next(); }); w.on('error', e => { console.error(job, e); process.exit(1); }); next(); } });
 }
 if (isMainThread && process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [range = '1-60', who = 'all', games = '2'] = process.argv.slice(2), hows = who === 'all' ? ['clever', 'casual', 'crude', 'wild'] : who.split(','), jobs = [], res = {}, sum = {}; const [a, b = a] = range.split('-').map(Number);
+  const [range = '1-60', who = 'all', games = '2'] = process.argv.slice(2), hows = who === 'all' ? ['clever', 'casual', 'wild'] : who.split(','), jobs = [], res = {}, sum = {}; const [a, b = a] = range.split('-').map(Number);
   const list = range === 'endless' ? [-1, -2, -3, -4, -5] : LEVELS.map((_, i) => i).slice(a - 1, b), avg = (l, f) => l.reduce((x, y) => x + f(y), 0) / (l.length || 1); let at = 0, bad = 0;
   for (const i of list) for (const how of hows) for (let s = 0; s < +games; s++) jobs.push({ i, how, seed: i < 0 ? 77 + s * 13 : s ? s * 101 + i : 1000 + i }); // the first seed is the one the game itself uses
   await crew(jobs, ({ i, how }, r) => {
@@ -79,7 +74,7 @@ if (isMainThread && process.argv[1] === fileURLToPath(import.meta.url)) {
     for (; at < list.length && hows.every(h => res[list[at] + h]?.length === +games); at++) { // one line per level, as soon as its games are in
       const i = list[at], L = i < 0 ? { title: 'Overtime', world: -1 - i } : LEVELS[i]; let line = `${String(i < 0 ? '' : i + 1).padStart(2)} ${WORLDS[L.world].id.padEnd(8)}${L.title.padEnd(24)}`, more = '';
       for (const h of hows) { const r = res[i + h], won = r.filter(x => x.state === 'won'), safe = r.filter(x => x.state === 'won' && x.peak < .9); sum[h] = (sum[h] || 0) + won.length; if (h === 'clever' && !won.length) bad++;
-        line += ` | ${h} ${i < 0 ? avg(r, x => x.full).toFixed(0) + ' buckets' : `${won.length}/${r.length}`} ${avg(r, x => x.secs).toFixed(0).padStart(3)}s ${String(Math.round(avg(r, x => x.peak) * 100)).padStart(3)}%` + (h === 'clever' ? ` ${r.map(x => x.stars || '-').join('')} tools ${avg(r, x => x.tools).toFixed(1)} idle ${(avg(r, x => x.idle) * 100).toFixed(0)}% ${avg(r, x => x.ms).toFixed(2)}ms` : h === 'wild' || h === 'crude' ? ` drops ${avg(r, x => x.drops).toFixed(1)}` : ` ${r.map(x => x.stars || '-').join('')}`);
+        line += ` | ${h} ${i < 0 ? avg(r, x => x.full).toFixed(0) + ' buckets' : `${won.length}/${r.length}`} ${avg(r, x => x.secs).toFixed(0).padStart(3)}s ${String(Math.round(avg(r, x => x.peak) * 100)).padStart(3)}%` + (h === 'clever' ? ` ${r.map(x => x.stars || '-').join('')} tools ${avg(r, x => x.tools).toFixed(1)} idle ${(avg(r, x => x.idle) * 100).toFixed(0)}% ${avg(r, x => x.ms).toFixed(2)}ms` : h === 'wild' ? ` drops ${avg(r, x => x.drops).toFixed(1)}` : ` ${r.map(x => x.stars || '-').join('')}`);
         for (const x of r) { if (x.state === 'stuck') more += `\n     ${h} stuck, ${Math.round(x.left * 100)}% left, belt ${x.belt}, loose ${x.loose}`; if (x.lost) more += `\n     ${h}: ${x.lost} grains lost`; } }
       console.log(line + more);
     }

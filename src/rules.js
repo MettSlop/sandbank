@@ -88,11 +88,11 @@ export class Game {
     const { a, pc } = this.sim, n = this.near, d = 5 * Z, open = (x, y) => x >= 0 && x < GW && y >= 0 && a[y * GW + x] !== 10 && a[y * GW + x] !== 8; n.fill(0);
     for (let y = 2; y < PH; y += 4) for (let x = 2; x < GW; x += 4) { const i = y * GW + x; if (a[i] === 10 && (open(x, y + d) || open(x - d, y) || open(x + d, y) || open(x, y - d))) n[pc[i]] += 16; } return n;
   }
-  // Is there anything for this colour: on the counter, or within reach?
   // So much of the counter is covered with it that its bucket has to come now.
   heaped(k) { return this.sim.lies[k] > this.room * this.rules.help; }
   // Not before the next picture.
   early(k) { const { sim } = this, n = sim.count[sim.layer]; return !!n && n[k] < 300 && sim.loose[k] < 300; }
+  // Is there anything for this colour: on the counter, or within reach?
   wanted(k) { return this.sim.lies[k] > 300 || this.near[k] > 400; }
   // The belt always carries a mix, and something for the sand that's there. What the player has seen waiting keeps its place; behind that the best one moves up.
   // A colour that covers a good part of the counter gets a bucket soon, always. How far it goes along with the player beyond that is up to the level (mix). The order of the queue counts as well: it's the one in which the picture comes apart from below.
@@ -137,7 +137,7 @@ export class Game {
     if (this.state !== 'play' || !(this.charge[tool] >= 1)) return false; const sim = this.sim;
     if (tool === 'pinch') { if (!sim.pinch(x, y)) { sim.emit({ t: 'nope', x, y }); return false; } }
     else if (tool === 'tilt') { if (!sim.tilt()) { sim.emit({ t: 'nope', x: GW / 2, y: PH + 20 * Z }); return false; } }
-    else if (tool === 'swap') { if (!this.next.length) return false; const back = []; for (let i = 0; i < this.places.length; i++) { if (!this.next.length) break; if (this.places[i]) back.push(this.places[i]); this.places[i] = this.fresh(); sim.emit({ t: 'enter', id: this.places[i].id, swapped: true }); } this.next.push(...back); this.move(); }
+    else if (tool === 'swap') { if (!this.next.length) return false; const back = []; for (let i = 0; i < this.places.length; i++) { if (!this.next.length) break; if (this.places[i]) { this.places[i].seen = false; back.push(this.places[i]); } this.places[i] = this.fresh(); sim.emit({ t: 'enter', id: this.places[i].id, swapped: true }); } this.next.push(...back); this.move(); }
     else return false;
     this.charge[tool] = 0; this.used[tool]++; return true;
   }

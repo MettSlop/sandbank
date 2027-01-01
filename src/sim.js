@@ -143,8 +143,8 @@ export class Sim {
         if (this.t % 6 || this.covered(o) > .12) continue; o.free = true; this.emit({ t: 'free', type: o.type, x: X, y: Y });
         for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) { const i = y * GW + x; this.loosen(i); if (!c[i] || c[i] >= WALL) continue; let j = i - GW; while (j >= 0 && (c[j] || j >= o.y * GW)) j -= GW; if (j >= 0) { this.move(i, j); this.touch(x, j / GW | 0); } else this.pay(i); } this.paint(o, THING); this.wake(); continue;
       }
-      if (o.loose) { o.vy = Math.min(this.max * .8, o.vy + this.acc); o.y = Math.min(GH - o.h, o.y + (o.vy >> 4)); if (o.y + o.h >= GH) { o.got = true; this.wake(); this.emit({ t: 'got', type: o.type, x: X, y: Y }); } continue; } // jammed on brass: slips down in front of everything
-      const at = o.y * GW + o.x; let sand = false; for (let x = o.x; x < o.x + o.w && !sand; x += 2) { const i = (o.y + o.h) * GW + x; sand = i < N && c[i] > 0; }
+      if (o.loose) { o.vy = Math.min(this.max * .8, o.vy + this.acc); o.y = Math.min(GH - o.h, o.y + (o.vy >> 4)); if (o.y + o.h >= GH) { o.got = true; this.wake(); this.emit({ t: 'got', type: o.type, x: X, y: Y }); } continue; } // it was jammed: slips down in front of everything
+      const at = o.y; let sand = false; for (let x = o.x; x < o.x + o.w && !sand; x += 2) { const i = (o.y + o.h) * GW + x; sand = i < N && c[i] > 0; }
       o.vy = sand ? Math.min(14 * Z, o.vy + 2) : Math.min(this.max * .8, o.vy + this.acc); let m = (o.vy + (this.rnd() & 15)) >> 4;
       while (m-- > 0) {
         if (o.y + o.h >= GH) { o.got = true; this.paint(o, EMPTY); this.wake(); this.emit({ t: 'got', type: o.type, x: X, y: Y }); break; }
@@ -152,7 +152,7 @@ export class Sim {
         let sum = 0, n = 0; for (let x = o.x; x < o.x + o.w; x++) if (c[(o.y + o.h) * GW + x] >= WALL) { sum += x; n++; } // rolls off an edge, away from where it touches
         const off = X - .5 - sum / n; o.vy = 16; if (Math.abs(off) < 2 || n > o.w * .7) { o.go = 0; break; } o.go = Math.sign(off); for (let q = 0; q < Z && !this.blocked(o, o.go, 0); q++) this.shift(o, o.go, 0); break;
       }
-      if (o.got || o.y * GW + o.x !== at) o.held = 0; else if (++o.held > 70) { let brass = false, solid = false; for (let x = o.x, i = (o.y + o.h) * GW + x; x < o.x + o.w; x++, i++) if (c[i] === WALL) brass = true; else if (c[i] === SOLID) solid = true; if (brass && !solid) { o.loose = true; o.vy = 0; this.paint(o, EMPTY); this.wake(); } }
+      if (o.got || o.y !== at) o.held = 0; else if (++o.held > 70) { let brass = false, solid = false; for (let x = o.x, i = (o.y + o.h) * GW + x; x < o.x + o.w; x++, i++) if (c[i] === WALL) brass = true; else if (c[i] === SOLID) solid = true; if ((brass && !solid) || this.wait > 150) { o.loose = true; o.vy = 0; this.paint(o, EMPTY); this.wake(); } }
     }
   }
 
