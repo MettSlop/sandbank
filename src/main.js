@@ -25,7 +25,7 @@ addEventListener('resize', fit); addEventListener('orientationchange', () => set
 
 function start(i, world = 0) {
   index = i; const level = i < 0 ? endless(world, (Math.random() * 1e9) | 0) : LEVELS[i];
-  game = new Game(level, i < 0 ? (Math.random() * 1e9) | 0 : 1000 + i); window.__game = game;
+  game = new Game(level, i < 0 ? (Math.random() * 1e9) | 0 : 1000 + i); window.sandbank = { game, view };
   view.world(WORLDS[level.world]); fx.clear(); letGo(); disarm(); ended = 0; acc = 0; paused = false;
   ui.show('play', game); fit(); ui.hud(game); crab.mood('idle'); crab.play('wave');
 }
@@ -56,19 +56,17 @@ function move(e) {
   hold.x = e.clientX - p.w * px / 2; hold.y = e.clientY - up - p.h * px / 2; c.style.transform = `translate(${hold.x}px,${hold.y}px)`;
   const g = GW / r.width, cx = hold.x + p.w * px / 2, cy = hold.y + p.h * px / 2; let spot = null;
   if (cx > r.left - px && cx < r.right + px && cy > r.top - px * 2.5 && cy < r.bottom) {
-    const gx = Math.max(0, Math.min(GW - p.w * CELL, Math.round((hold.x - r.left) * g))); let gy = Math.max(0, Math.min(GH - p.h * CELL, Math.round((hold.y - r.top) * g)));
-    while (gy > 0 && !game.sim.fits(p, gx, gy)) gy--;       // into the sand? slide up until it's free
-    if (game.sim.fits(p, gx, gy)) { let to = gy; while (to < GH - p.h * CELL && game.sim.fits(p, gx, to + 1)) to++; spot = { gx, gy, to }; }
+    const at = game.seat(p, (hold.x - r.left) * g, Math.max(0, (hold.y - r.top) * g));
+    if (at) { let to = at.gy; while (to < GH - p.h * CELL && game.sim.fits(p, at.gx, to + 1)) to++; spot = { ...at, to }; }
   }
   hold.spot = spot; c.style.opacity = spot ? 1 : .75;
 }
 function drop(e) {
   if (!hold || e.pointerId !== hold.id) return; move(e); const { i, p, spot } = hold;
   if (spot && game.place(i, spot.gx, spot.gy)) { letGo(); tray(); ui.hud(game); return; }
-  const c = hold.c, s = document.querySelectorAll('#tray .slot')[i].getBoundingClientRect(); hold.c = null; letGo();
-  c.style.transition = 'transform .22s cubic-bezier(.3,1.3,.6,1),opacity .22s'; c.style.transform = `translate(${s.left + s.width / 2 - p.w * hold0(p) / 2}px,${s.top + s.height / 2 - p.h * hold0(p) / 2}px) scale(.6)`; c.style.opacity = 0; setTimeout(() => c.remove(), 240);
+  const c = hold.c, hold0 = hold.px, s = document.querySelectorAll('#tray .slot')[i].getBoundingClientRect(); hold.c = null; letGo();
+  c.style.transition = 'transform .22s cubic-bezier(.3,1.3,.6,1),opacity .22s'; c.style.transform = `translate(${s.left + s.width / 2 - p.w * hold0 / 2}px,${s.top + s.height / 2 - p.h * hold0 / 2}px) scale(.6)`; c.style.opacity = 0; setTimeout(() => c.remove(), 240);
 }
-const hold0 = () => block();
 function letGo() { hold?.c?.remove(); hold = null; document.querySelectorAll('#tray .slot.held').forEach(s => s.classList.remove('held')); }
 $('#tray').addEventListener('pointerdown', e => { const s = e.target.closest('.slot'); if (!s) return; e.preventDefault(); grab([...document.querySelectorAll('#tray .slot')].indexOf(s), e); });
 addEventListener('pointermove', move); addEventListener('pointerup', drop); addEventListener('pointercancel', () => letGo());
@@ -113,13 +111,12 @@ function frame(now) {
     acc = Math.min(acc + dt, STEP * 4);
     while (acc >= STEP) { acc -= STEP; game.step(); }
     events(); tray(); ui.hud(game); crab.mood(game.danger > .55 && game.state === 'play' ? 'worry' : 'idle');
-    if (game.state !== 'play') { letGo(); disarm(); ended += dt; if (!ended0 && game.state === 'won') { crab.play('cheer'); } ended0 = true; if (ended > (game.state === 'won' ? 2.6 : .9)) { paused = true; ui.show(game.state, Object.assign(game, { index })); } } else ended0 = false;
+    if (game.state !== 'play') { letGo(); disarm(); ended += dt; if (ended > (game.state === 'won' ? 2.6 : .9)) { paused = true; ui.show(game.state, Object.assign(game, { index })); } }
   }
   shake = Math.max(0, shake - dt * 3.2); const tilt = (game.sim.tiltNow || 0) * 5, s = shake * shake * 3;
   $('#stage').style.transform = tilt || s ? `translate(${(Math.random() - .5) * s}px,${(Math.random() - .5) * s}px) rotate(${tilt}deg)` : '';
   const g = hold?.spot; view.draw(game.sim, now / 1000, { ghost: g && { piece: hold.p, gx: g.gx, gy: g.to, ok: true }, danger: game.danger });
 }
-let ended0 = false;
 document.addEventListener('visibilitychange', () => { if (document.hidden && game && !paused && game.state === 'play') { paused = true; letGo(); ui.show('pause', game); } });
 addEventListener('keydown', e => { if (e.key === 'Escape') arming ? disarm() : game && !paused && (paused = true, ui.show('pause', game)); });
 addEventListener('contextmenu', e => e.preventDefault());

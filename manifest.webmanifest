@@ -1,0 +1,17 @@
+{
+  "name": "Sandbank",
+  "short_name": "Sandbank",
+  "description": "A falling-sand puzzle. Wall to wall, and it's in the bank.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14505c",
+  "theme_color": "#14505c",
+  "categories": ["games", "puzzle"],
+  "icons": [
+    { "src": "app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "app/mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

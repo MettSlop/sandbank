@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sandbank screens</title>
+<!-- Every screen with made-up data. Alone: an overview. ?s=<screen> shows one of them, clickable. Options: &world=0-4 &done=0-60 &danger=0..1 &still (no animations) &safe (phone with a notch) -->
+<base href="../">
+<body>
+<script type="module">
+const Q = new URLSearchParams(location.search), SHOTS = { 'first visit': 's=title&done=0', title: 's=title', 'how it works': 's=howto', books: 's=map', 'locked book': 's=map&leaf=3', 'night deposit': 's=map&leaf=5', play: 's=play', 'nearly full': 's=play&world=1&danger=.95', 'aiming tilt': 's=play&world=2&arm=tilt', won: 's=won', 'won, one star': 's=won&stars=1&world=3', lost: 's=lost', 'lost again': 's=lost&rescued', 'night over': 's=lost&night', pause: 's=pause', shutter: 's=shutter' };
+if (!Q.has('s')) {
+  document.body.style.cssText = 'margin:0;padding:20px;background:#3b3348;color:#fff3dc;font:600 14px system-ui;display:flex;flex-wrap:wrap;gap:22px';
+  for (const [name, q] of Object.entries(SHOTS)) { const f = document.createElement('figure'); f.style.margin = 0; f.innerHTML = `<a href="test/ui.html?${q}" style="color:inherit">${name}</a><div style="width:260px;height:563px;margin-top:6px;overflow:hidden;border-radius:14px"><iframe loading="lazy" src="test/ui.html?${q}" style="border:0;width:390px;height:844px;transform:scale(.6667);transform-origin:0 0"></iframe></div>`; document.body.append(f); }
+} else {
+  // the real page, without the real game
+  const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); page.querySelectorAll('script').forEach(s => s.remove());
+  const css = [...page.querySelectorAll('link[rel=stylesheet]')].map(l => new Promise(r => { const n = l.cloneNode(); n.onload = n.onerror = r; document.head.append(n); })); document.body.innerHTML = page.body.innerHTML; await Promise.all(css);
+  if (Q.has('safe')) document.documentElement.style.cssText = '--st:47px;--sb:34px';
+  if (Q.has('still')) { const s = document.createElement('style'); s.textContent = '*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}'; document.head.append(s); }
+  const { save } = await import('../src/save.js'), { UI } = await import('../src/ui.js'), { WORLDS, CELL, COLS, GW, GH } = await import('../src/data.js');
+  const real = localStorage.getItem('sandbank'), done = +(Q.get('done') ?? 17), w = +Q.get('world') || 0;
+  save.data = { stars: Array.from({ length: done }, (_, i) => [3, 2, 3, 1, 3, 3, 2][i % 7]), best: Array(done).fill(5000), night: [4210, 980], marks: { how: 1, offline: 1 }, last: Math.max(0, done - 1) }; if (real) localStorage.setItem('sandbank', real); else localStorage.removeItem('sandbank'); // leave the player's own progress alone
+  const log = n => (...a) => console.log(n, ...a), b = c => [[0, 0, c], [1, 0, c], [2, 0, c], [1, 1, c]], night = Q.has('night');
+  const game = window.game = { index: night ? -1 : w * 12 + 6, level: { world: w, n: 7, title: 'Trickle-Down Economics', tip: 'Join one colour from wall to wall.', par: [14, 20], endless: night }, state: 'play', score: 3480, used: 16, stars: +(Q.get('stars') || 3), rescued: Q.has('rescued'), danger: +Q.get('danger') || .1, charge: { pinch: .62, tilt: 1, swap: .3 },
+    goals: [{ kind: 'sand', color: 1, need: 1800, have: 620 }, { kind: 'thing', type: 'coin', need: 2, have: 1 }, { kind: 'sand', color: 3, need: 900, have: 900 }].slice(0, +Q.get('goals') || 3), tray: [{ w: 3, h: 2, cells: b(1) }, { w: 2, h: 2, cells: [[0, 0, 3], [1, 0, 3], [0, 1, 2], [1, 1, 2]] }, { w: 1, h: 4, cells: [[0, 0, 4], [0, 1, 4], [0, 2, 4], [0, 3, 4]] }] };
+  const ui = window.ui = new UI({ play: i => { log('play')(i); game.index = i; game.level = { ...game.level, world: Math.floor(i / 12), n: i % 12 + 1 }; go('play'); }, endless: log('endless'), tool: id => { log('tool')(id); document.body.dataset.tool = id; document.querySelectorAll('.tool').forEach(t => t.classList.toggle('armed', t.dataset.tool === id)); ui.toast('Tap the side the sand should slide to.'); }, retry: () => go('play'), next: () => go('play'), second: () => go('play'), home: () => go('title'), map: () => go('map'), pause: () => go('pause'), resume: () => go('play') });
+  ui.levels = []; let view;
+  async function vault() { // real sand if the renderer is there
+    const c = document.querySelector('#sand'), r = c.getBoundingClientRect(), px = r.width / COLS;
+    try {
+      const { SandView } = await import('../src/render.js'), { Sim } = await import('../src/sim.js'); view ??= new SandView(c); view.resize(r.width, r.height, Math.min(devicePixelRatio, 3)); view.world(WORLDS[game.level.world]);
+      const sim = new Sim({ seed: 3 }), top = game.danger > .5 ? 34 : 92; for (let x = 0; x < GW; x++) for (let y = Math.round(top + Math.sin(x / 15) * 7); y < GH; y++) sim.set(x, y, 1 + (Math.floor((y - top + Math.sin(x / 11 + y / 40) * 8 + 20) / 17) + (x + Math.sin(y / 9) * 4 > 62 ? 2 : 0)) % 5); for (let i = 0; i < 200; i++) sim.step(); sim.drop(game.tray[0], 40, 20);
+      for (let i = 0; i < 20; i++) view.read(sim); view.draw(sim, 1, { danger: game.danger });
+      document.querySelectorAll('.slot').forEach((s, i) => { const p = game.tray[i], q = s.getBoundingClientRect(), k = Math.min((q.width - 14) / Math.max(p.w, 3), (q.height - 14) / Math.max(p.h, 3), px), im = view.pieceImage(p, k * devicePixelRatio); im.style.cssText = `width:${p.w * k}px;height:${p.h * k}px`; im.className = 'pop'; s.replaceChildren(im); });
+    } catch (e) { console.warn(e); }
+    const { Crab } = await import('../src/crab.js'), k = document.querySelector('#crab'), crab = new Crab(k); await crab.ready; if (crab.info) crab.tick(.01); else { const im = new Image(); im.src = (await import('../src/standin.js')).standin('assets/crab/x'); await im.decode(); k.width = 480; k.height = 400; k.getContext('2d').drawImage(im, 0, 0, 480, 400); }
+  }
+  const over = ['won', 'lost', 'pause', 'play'];
+  async function go(s) { if (s === 'howto' && !ui.screen) ui.show('title'); if (s === 'howto') return ui.howto(); if (over.includes(s) && ui.screen !== 'play') { ui.show('play', game); await vault(); } if (s !== 'play') ui.show(s, game); }
+  const s = Q.get('s'); if (s === 'shutter') { await go('title'); setTimeout(() => ui.start(19), 200); } else await go(s);
+  if (Q.has('leaf')) ui.turn(+Q.get('leaf')); if (Q.get('arm')) ui.h.tool(Q.get('arm')); addEventListener('resize', () => ui.screen === 'play' && vault());
+  document.body.dataset.ready = 1;
+}
+</script>

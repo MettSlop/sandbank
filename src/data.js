@@ -28,7 +28,7 @@ export const THINGS = {
 };
 
 export const TOOLS = {
-  pinch: { name: 'Pinch', text: 'Tap a colour. Pinch takes the whole lump.', cost: 1500 },
-  tilt: { name: 'Tilt', text: 'Leans the vault so the sand slides over.', cost: 900 },
-  swap: { name: 'Swap', text: 'Three new pieces.', cost: 500 },
+  pinch: { name: 'Pinch', text: 'Tap a colour. Pinch takes the whole lump.', cost: 3600 },
+  tilt: { name: 'Tilt', text: 'Leans the vault so the sand slides over.', cost: 2200 },
+  swap: { name: 'Swap', text: 'Three new pieces.', cost: 1300 },
 };

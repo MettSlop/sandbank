@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sand test</title>
+<!-- Drives src/render.js with a stand-in sim. ?world=0-4 &scene=play|pile|clear|wet|silt|walls|things|danger|ghost|bad &p=0..1 (how far the vein has burned) &still=1 -->
+<style>
+body{margin:0;background:#3b3348;color:#fff3dc;font:600 13px system-ui;display:grid;justify-items:center;gap:10px;padding:10px;touch-action:none}
+#v{width:300px;height:420px;border-radius:6px;box-shadow:0 0 0 9px #c9973f,0 0 0 10px #7a5518,0 12px 30px #0008}
+#tray{display:flex;gap:16px;align-items:center;min-height:80px;margin-top:8px}#tray canvas{filter:drop-shadow(0 4px 4px #0007)}
+#b{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:380px}button{font:inherit;border:0;border-radius:8px;padding:6px 9px;background:#fff3dc;color:#2b2138}
+</style>
+<canvas id="v"></canvas><div id="tray"></div><div id="b"></div><div id="fps"></div>
+<script type="module">
+import { SandView } from '../src/render.js';
+import { CELL, GW, GH, WALL, THING, SILT, THINGS, WORLDS } from '../src/data.js';
+const Q = new URLSearchParams(location.search), cv = document.getElementById('v'), still = Q.has('still');
+let seed = +Q.get('seed') || 5; const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const PIECES = [[[0, 0], [1, 0], [2, 0], [1, 1]], [[0, 0], [0, 1], [1, 1], [1, 2]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [0, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [0, 1]], [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]]];
+const mk = (i, a, b = a) => { const c = PIECES[i].map(([x, y], n) => [x, y, n < PIECES[i].length / 2 ? a : b]); return { w: Math.max(...c.map((q) => q[0])) + 1, h: Math.max(...c.map((q) => q[1])) + 1, cells: c }; };
+
+class Fake {
+  constructor() { const n = GW * GH; this.c = new Uint8Array(n); this.v = new Uint8Array(n).map(() => R() * 256); this.f = new Uint8Array(n); this.w = new Uint8Array(n); this.things = []; this.falling = []; this.tiltNow = 0; this.events = []; this.n = 0; }
+  // layered dunes; h(x) is the surface, bands are colours
+  pile(top, bands, wob = 5) { for (let x = 0; x < GW; x++) { let y = top + Math.sin(x / 17 + 1) * wob + Math.sin(x / 7.3) * 1.4 + Math.abs(x - 70) * 0.12; bands.forEach(([col, th, wet], i) => { const e = i === bands.length - 1 ? GH : y + th + Math.sin(x / (11 + i * 5) + i * 2) * wob * 0.9 + Math.sin(x / 31 + i) * 5; for (let yy = Math.round(y); yy < Math.min(GH, e); yy++) this.set(x, yy, col, wet); y = Math.max(y, e); }); } }
+  set(x, y, c, w = 0) { const i = y * GW + x; if (x < 0 || y < 0 || x >= GW || y >= GH || this.c[i] === WALL) return; this.c[i] = c; this.w[i] = w; }
+  blob(cx, cy, r, c, w = 0) { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x * .6 + y * y < r * r + R() * r * 2 && this.c[(cy + y) * GW + cx + x]) this.set(cx + x, cy + y, c, w); }
+  peg(cx, cy, r) { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) { this.set(cx + x, cy + y, WALL); } }
+  funnel(y0, gap) { for (let y = 0; y < 26; y++) for (let x = 0; x < GW; x++) { const e = (GW - gap) / 2 * (y / 22); if (Math.min(x, GW - 1 - x) < e && Math.min(x, GW - 1 - x) > e - 9) this.set(x, y0 + y, WALL); } }
+  thing(type, x, y) { const t = THINGS[type]; this.things.push({ type, x, y, got: false }); for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) this.set(x + i, y + j, THING); }
+  // like the sim: the wave runs from the left wall, tick by tick
+  burn(col, tick) { for (let i = 0; i < this.c.length; i++) if (this.c[i] === col) this.f[i] = Math.max(0, Math.min(255, 255 - 19 * (tick - 9 - (i % GW) / 7 | 0))); for (let i = 0; i < this.c.length; i++) if (this.c[i] === col && !this.f[i]) this.c[i] = 0; }
+  step() {
+    this.n++; const { c, v, f, w } = this;
+    for (let i = 0; i < c.length; i++) if (f[i]) { f[i] = Math.max(0, f[i] - 5); if (!f[i]) c[i] = 0; }
+    for (let k = 0; k < 2; k++) for (let y = GH - 2; y >= 0; y--) { const d = R() < .5; for (let q = 0; q < GW; q++) { const x = d ? q : GW - 1 - q, i = y * GW + x, a = c[i]; if (!a || a > 7 || f[i] || w[i]) continue; let j = i + GW; if (c[j]) { const s = R() < .5 ? 1 : -1; if (x + s >= 0 && x + s < GW && !c[j + s] && !c[i + s]) j += s; else if (x - s >= 0 && x - s < GW && !c[j - s] && !c[i - s]) j -= s; else continue; } c[j] = a; c[i] = 0; const z = v[j]; v[j] = v[i]; v[i] = z; } }
+    for (const b of this.falling) { b.y += 2.2; b.hit = b.piece.cells.some(([bx, by]) => { const Y = Math.round(b.y) + (by + 1) * CELL; if (Y >= GH) return true; for (let i = 0; i < CELL; i++) if (Y >= 0 && c[Y * GW + b.x + bx * CELL + i]) return true; }); if (b.hit) for (const [bx, by, k] of b.piece.cells) for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) { const Y = Math.round(b.y) + by * CELL + j; if (Y >= 0 && Y < GH && !c[Y * GW + b.x + bx * CELL + i]) this.set(b.x + bx * CELL + i, Y, k); } }
+    this.falling = this.falling.filter((b) => !b.hit);
+    if (this.n % 10 === 0) this.clear();
+  }
+  clear() { const { c, f } = this, seen = new Uint8Array(c.length); for (let y = 0; y < GH; y++) { const s = y * GW, a = c[s]; if (!a || a > 6 || seen[s] || f[s]) continue; const q = [s]; seen[s] = 1; let hit = false; for (let k = 0; k < q.length; k++) { const i = q[k], x = i % GW; if (x === GW - 1) hit = true; for (const [d, ok] of [[1, x < GW - 1], [-1, x > 0], [GW, i + GW < c.length], [-GW, i >= GW]]) if (ok && !seen[i + d] && c[i + d] === a && !f[i + d]) { seen[i + d] = 1; q.push(i + d); } } if (hit) for (const i of q) f[i] = 255; } }
+}
+
+const view = window.view = new SandView(cv, { auto: Q.has('auto') }); let sim, ghost = null, danger = 0, mode = 'play', wi = +Q.get('world') || 0;
+function scene(s) {
+  mode = s; ghost = null; danger = 0; sim = window.sim = new Fake(); 
+  const std = () => { sim.pile(66, [[2, 16], [3, 15], [1, 18], [5, 12], [4, 20], [6, 9], [1, 30]]); };
+  if (s === 'play') { sim.pile(110, [[3, 14], [1, 14], [2, 50]]); sim.blob(40, 128, 9, 4); sim.blob(88, 134, 8, 1); }
+  if (s === 'pile') { std(); sim.blob(30, 120, 9, 2); sim.blob(85, 96, 8, 4); sim.falling = [{ piece: mk(0, 1), x: 40, y: 14.3 }, { piece: mk(5, 3, 5), x: 84, y: 30 }, { piece: { ...mk(2, 3), wet: true }, x: 6, y: 26 }]; }
+  if (s === 'clear') { std(); sim.burn(1, (+Q.get('p') || 0) * 40); }
+  if (s === 'wet') { sim.pile(66, [[2, 16], [3, 22, 1], [1, 18], [5, 22, 1], [4, 20], [6, 15, 1], [1, 30, 1]]); sim.blob(85, 92, 9, 4, 1); }
+  if (s === 'silt') { sim.pile(66, [[2, 16], [7, 22], [1, 18], [5, 12], [7, 20], [6, 9], [1, 30]]); sim.blob(85, 82, 9, 7); }
+  if (s === 'walls') { for (const [x, y] of [[30, 50], [60, 38], [90, 50], [45, 70], [75, 70]]) sim.peg(x, y, 5); sim.funnel(88, 26); sim.pile(104, [[2, 16], [3, 15], [1, 18], [4, 50]]); sim.blob(60, 130, 10, 5); sim.pile(150, [[1, 60]], 2); }
+  if (s === 'things') { sim.pile(60, [[2, 22], [3, 20], [1, 18], [5, 12], [4, 20], [6, 9], [1, 30]]); sim.thing('coin', 14, 52); sim.thing('pearl', 52, 78); sim.thing('bar', 82, 90); sim.thing('shell', 16, 102); sim.thing('key', 62, 112); sim.thing('gem', 88, 126); }
+  if (s === 'danger') { sim.pile(26, [[2, 26], [3, 25], [1, 28], [5, 12], [4, 20], [6, 9], [1, 30]]); danger = +(Q.get('p') || 1); }
+  if (s === 'ghost' || s === 'bad') { sim.pile(104, [[2, 16], [3, 15], [1, 18], [4, 50]]); ghost = { piece: mk(4, 1, 2), gx: 46, gy: s === 'bad' ? 84 : +Q.get('y') || 66, ok: s !== 'bad' }; }
+  if (s === 'empty') {}
+  for (let i = 0; i < 12; i++) view.read(sim);
+}
+function setWorld(i) { wi = i; view.world(i); tray(); }
+function tray() { const t = document.getElementById('tray'); t.textContent = ''; for (const p of [mk(0, 1), mk(1, 3, 2), mk(6, 4), { ...mk(4, 3, 5), wet: true }]) { const c = view.pieceImage(p, 24); t.append(c); } }
+const B = document.getElementById('b'), btn = (n, f) => { const b = document.createElement('button'); b.textContent = n; b.onclick = f; B.append(b); };
+WORLDS.forEach((w, i) => btn(w.id, () => setWorld(i))); for (const s of ['play', 'pile', 'clear', 'wet', 'silt', 'walls', 'things', 'danger', 'ghost', 'bad']) btn(s, () => scene(s));
+view.resize(cv.clientWidth, cv.clientHeight, devicePixelRatio); setWorld(wi); scene(Q.get('scene') || 'play');
+cv.onpointermove = (e) => { if (mode !== 'play') return; const r = cv.getBoundingClientRect(), p = (ghost && ghost.piece) || mk(R() * 7 | 0, 1 + R() * 5 | 0); ghost = { piece: p, gx: Math.round(Math.max(0, Math.min(GW - p.w * CELL, (e.clientX - r.left) / r.width * GW - p.w * 6))), gy: 4, ok: true }; };
+cv.onpointerdown = () => { if (ghost && mode === 'play') { sim.falling.push({ piece: ghost.piece, x: ghost.gx, y: 4 }); ghost = null; } };
+let last = 0, avg = 16, k = 0; const fps = document.getElementById('fps'); window.frame = (t) => view.draw(sim, t, { ghost, danger });
+if (still) { for (let i = 0; i < 6; i++) frame((+Q.get('t') || 2) + i / 60); window.ready = true; }
+else (function loop(ms) {
+  requestAnimationFrame(loop); avg += (ms - last - avg) * 0.05; last = ms; if (!(++k % 30)) fps.textContent = `${(1000 / avg).toFixed(0)} fps  ${cv.width}x${cv.height}`;
+  if (mode === 'play') { if (!(k % 70) && sim.falling.length < 2) { const p = mk(R() * 7 | 0, 1 + R() * 4 | 0, 1 + R() * 4 | 0); sim.falling.push({ piece: p, x: Math.floor(R() * (GW - p.w * CELL)), y: -20 }); } sim.step(); if (k % 2400 === 0) scene('play'); }
+  if (mode === 'clear') { const n = k % 130; if (!n) scene('clear'); else if (n > 30) sim.burn(1, n - 30); }
+  if (mode === 'danger') danger = .5 + .5 * Math.sin(ms / 2000);
+  frame(ms / 1000); window.ready = true;
+})(0);
+</script>

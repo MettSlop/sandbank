@@ -1,0 +1,58 @@
+/* Materials and small parts shared by all screens */
+@font-face { font-family: Display; src: url(../assets/font/display.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Text; font-weight: 600; src: url(../assets/font/text-600.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Text; font-weight: 800; src: url(../assets/font/text-800.woff2) format('woff2'); font-display: block; }
+
+:root {
+  --brass: #C9973F; --cream: #FFF3DC; --ink: #2B2138; --sea: #1E7F8C; --coral: #F2644B; --soft: #7b6a72;
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+  --spring: cubic-bezier(.3, 1.5, .5, 1); --out: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #14343f; }
+body { position: fixed; inset: 0; font: 600 16px/1.25 Text, system-ui, sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-font-smoothing: antialiased; }
+img { -webkit-user-drag: none; display: block; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:focus { outline: none; }
+button:focus-visible { outline: 3px solid #ffd978; outline-offset: 2px; border-radius: 14px; }
+
+/* the place outside */
+#world { position: fixed; inset: 0; overflow: hidden; }
+#world img { position: absolute; inset: -2%; width: 104%; height: 104%; object-fit: cover; object-position: 50% 50%; opacity: 0; transition: opacity .7s; }
+#world img.on { opacity: 1; }
+#world::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 45%, #0000 55%, #1a122866); transition: background .5s; }
+
+/* enamel button in a brass cup */
+.enamel { --h: 60px; position: relative; height: var(--h); padding: 0 calc(var(--h) * .5); display: inline-flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap;
+  border: 0 solid transparent; border-image: url(../assets/ui/btn-coral.webp) 74 fill / calc(var(--h) * .46); font: 400 calc(var(--h) * .4)/1 Display; letter-spacing: .02em; color: #fff6e6; text-shadow: 0 2px 0 #7a1f0f99, 0 0 10px #7a1f0f55;
+  filter: drop-shadow(0 5px 5px #1a102466); transition: transform .18s var(--spring), filter .18s; }
+.enamel.sea { border-image-source: url(../assets/ui/btn-sea.webp); text-shadow: 0 2px 0 #0a3c4499; }
+.enamel.cream { border-image-source: url(../assets/ui/btn-cream.webp); color: var(--ink); text-shadow: 0 1px 0 #fff; }
+.enamel small { font: 800 calc(var(--h) * .2)/1.1 Text; letter-spacing: .01em; margin-top: .25em; opacity: .95; }
+.knob { position: relative; width: 48px; height: 48px; background: url(../assets/ui/knob.webp) center/100% no-repeat; display: grid; place-items: center; filter: drop-shadow(0 4px 4px #1a102466); transition: transform .18s var(--spring), filter .18s; }
+.knob svg { width: 46%; height: 46%; fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .enamel:hover, .knob:hover { filter: drop-shadow(0 6px 7px #1a102466) brightness(1.06); } }
+.enamel:active, .knob:active { transform: translateY(2px) scale(.96); filter: drop-shadow(0 2px 2px #1a102488) brightness(.94); transition-duration: .05s; }
+
+/* cream enamel sign with a stepped brass rim */
+.plate { border: 0 solid transparent; border-image: url(../assets/ui/plate.webp) 92 fill / var(--rim, 30px); }
+/* the same, small and plain */
+.sign { border: 0 solid transparent; border-image: url(../assets/ui/sign.webp) 44 fill / var(--rim, 20px); }
+.paper { background: url(../assets/ui/paper.webp) 0 0/256px, #FFF3DC; }
+
+/* roller shutter that comes down between two places */
+#shutter { position: fixed; inset: 0 0 auto; height: calc(100% + 44px); z-index: 60; transform: translateY(-102%); pointer-events: none; background: linear-gradient(90deg, #06222a66, #0000 18% 78%, #06222a77), url(../assets/ui/slats.webp) 0 100%/8px 112px; visibility: hidden; }
+#shutter::after { content: ''; position: absolute; inset: auto 0 0; height: 40px; border: 0 solid transparent; border-image: url(../assets/ui/bar.webp) 40 60 fill / 20px 30px; margin: 0 -14px; filter: drop-shadow(0 8px 8px #0006); }
+#shutter.down { visibility: visible; pointer-events: auto; transform: translateY(0); transition: transform .42s cubic-bezier(.45, .05, .75, 1); animation: thud .22s .42s; }
+#shutter.up { visibility: visible; transition: transform .46s cubic-bezier(.5, 0, .3, 1), visibility 0s .46s; visibility: hidden; }
+@keyframes thud { 30% { transform: translateY(-7px); } 70% { transform: translateY(1px); } }
+#shutter .plate { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-1.2deg); min-width: 250px; max-width: 88vw; padding: 26px 40px 24px; text-align: center; filter: drop-shadow(0 10px 12px #0007); }
+#shutter b { display: block; font: 400 34px/1.05 Display; } #shutter i { font: 800 15px/1.2 Text; color: var(--sea); } #shutter span { display: block; margin-top: 4px; font-weight: 600; font-size: 15px; color: var(--soft); }
+
+/* memo slip */
+#toast { position: fixed; z-index: 45; left: 50%; top: 30%; max-width: min(330px, 84vw); padding: 11px 20px 10px; font: 800 16px/1.2 Text; text-align: center; pointer-events: none; opacity: 0; transform: translate(-50%, -24px) rotate(-3deg) scale(.9); transition: .2s; border-radius: 3px;
+  box-shadow: 0 1px 0 #fff inset, 0 -5px 0 #e9d9b8 inset, 0 8px 16px #0007; text-wrap: balance; }
+#toast.on { opacity: 1; transform: translate(-50%, 0) rotate(-1.4deg); transition: .32s var(--spring); }
+.float { position: fixed; z-index: 44; left: 0; top: 0; pointer-events: none; font: 400 30px/1 Display; letter-spacing: .02em; white-space: nowrap; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 3px 2px #0006); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; } }
