@@ -2,26 +2,25 @@
 // deal: belt (buckets on it), size (a bucket, in % of a full picture), mix (0 = the buckets follow what you dig, 1 = they come when it suits them), counter (how much of it can be used),
 //   help (a colour that covers this much of the counter gets its bucket next),
 //   hide (share of waiting buckets that keep their colour secret), chain (buckets that open only when others are full), speed (of the belt), far (so many grains of the belt are out of sight).
-// par: three stars if the counter was never fuller than this, two stars for the second number.
 // wet: share of the front picture the tide has reached. things: treasures, or [type, behind which picture]. mask: brass that holds the picture up.
 export const LEVELS = []; let world = 0;
 const L = (title, [belt, size, mix], more = {}) => {
   const n = LEVELS.length % 12 + 1, { deep = 2, hide = 0, chain = 0, speed = 1, far = 0, counter = 1, help = .3, ...rest } = more, no = String(n).padStart(2, '0');
-  LEVELS.push({ world, n, title, pics: ['front', 'behind', 'deep'].slice(0, deep).map(k => `${no}-${k}`), par: LEVELS.length < 3 ? [.4, .65] : LEVELS.length < 6 ? [.5, .75] : [.65, .85], deal: { belt, size, mix, hide, chain, speed, far, counter, help }, ...rest });
+  LEVELS.push({ world, n, title, pics: ['front', 'behind', 'deep'].slice(0, deep).map(k => `${no}-${k}`), deal: { belt, size, mix, hide, chain, speed, far, counter, help }, ...rest });
 };
 const pegs = (...xyr) => xyr.map(p => ['peg', ...p]), rod = (...a) => ['rod', ...a];
 
 // ---------------------------------------------------------------- Beach: rub, then look behind, then find things
 L('First Deposit', [5, 11, 0], { deep: 1, tip: 'Each bucket on the belt picks up its own colour.' });
 L('Small Change', [5, 9, 0], { deep: 1, tip: 'Dig from below. Sand only comes loose at an open edge.' });
-L('Petty Cash', [5, 8, .1], { deep: 1, tip: 'No bucket for it? Then it stays on the counter.' });
+L('Petty Cash', [5, 8, .1], { deep: 1, tip: 'Sand without a bucket stays on the counter. Too much of it costs stars.' });
 L('Second Mortgage', [5, 10, 0], { tip: 'There is another picture behind this one.' });
 L('Low Tide, High Interest', [6, 10, 0], { tip: 'Whatever loses its hold comes down in one piece.' });
 L('Joint Account', [5, 9, 0]);
-L('Finders Keepers', [4, 10, .7], { things: ['coin'], tip: 'Something is buried here. Treasures charge a tool.', help: .5, counter: .85 });
+L('Finders Keepers', [4, 10, .7], { things: ['coin'], tip: 'Get the coin down: it pays in the colour you have most of.', help: .5, counter: .85 });
 L('Shell Company', [4, 9, .75], { things: ['shell'], help: .4, counter: .9 });
 L('Layer Cake Account', [4, 10, .8], { help: .5, counter: .85 });
-L('Key Account', [4, 8.5, .9], { things: ['key'], help: .5, counter: .85 });
+L('Key Account', [4, 8.5, .9], { things: ['key'], tip: 'The key charges all your tools.', help: .5, counter: .85 });
 L('Nest Egg', [4, 9, 1], { things: ['pearl', 'coin'], help: .5, counter: .85 });
 L('Crab Market', [4, 8.5, 1], { things: ['shell', 'coin', 'coin'], help: .6, counter: .8 });
 // ---------------------------------------------------------------- Harbour: wet sand, chained buckets
@@ -37,7 +36,7 @@ L('Lighthouse Loan', [5, 8, 1], { wet: .25, chain: 3, help: .5, counter: .85 });
 L('Sticky Fingers', [4, 8.5, 1], { wet: .7, things: ['pearl'], chain: 1, help: .5, counter: .85 });
 L('In the Same Boat', [4, 8.5, 1], { things: ['shell', 'shell'], chain: 2, help: .5, counter: .85 });
 L('Bail In, Bail Out', [4, 8, 1], { wet: .4, chain: 2, help: .4, counter: .9 });
-L('Harbour Dues', [4, 8, 1], { wet: .5, things: ['bar', 'coin'], chain: 3, help: .6, counter: .8 });
+L('Harbour Dues', [4, 8, 1], { tip: 'The gold bar clears the whole counter.', wet: .5, things: ['bar', 'coin'], chain: 3, help: .6, counter: .8 });
 // ---------------------------------------------------------------- Desert: brass, secret buckets
 world = 2;
 L('Pegged Currency', [4, 10, .8], { mask: pegs([30, 84, 5], [60, 84, 5], [90, 84, 5], [45, 104, 5], [75, 104, 5]), tip: 'Brass holds the picture up. Loose sand runs around it.', help: .5, counter: .85 });

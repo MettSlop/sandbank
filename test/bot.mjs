@@ -42,7 +42,7 @@ export class Bot {
       cand.sort((a, b) => b.s - a.s); for (const q of cand.slice(0, 7)) { if (q.s <= top) break; const down = this.falls(q.i % GW, q.i / GW | 0, n); if (down > 300) { let fit = 0; for (let k = 1; k < 7; k++) fit += Math.min(n[k], Math.max(0, room[k])); q.s -= load + (down - fit * .6) / g.room > .62 ? 4 : (down - fit) / 6000; } if (q.s > top) { top = q.s; best = q.i; } }
       if (!this.flows && this.stalled++ > 12) { if (this.help(load)) { this.stalled = 0; return null; } return best; } // nothing moves any more: then the least bad one
       if (top < -2.5) { if (busy > 250) { this.wait = 6; return null; } if (this.help(load)) return null; }
-      const rest = sim.size(sim.layer, true) / (sim.size(sim.layer) || 1), full = rest < .17 ? .42 : .66; // soon the rest comes down in one go: needs room
+      const full = .66;
       if (load > full || (top < 0 && load > full - .2)) { if (busy > 250) { this.wait = 6; return null; } if (this.help(load)) return null; if (load > .9) { this.wait = 10; return null; } }
       else if (top < -.1 && busy > 900 && load > .2) { this.wait = 6; return null; }
     } else if (best === null) { this.wait = 25; this.help(load); return null; } else if (load > .72 && busy > 300) { this.wait = 40 + this.rnd() * 50; return null; } else if (load > .85 && this.help(load)) return null;

@@ -7,7 +7,7 @@ const N = GW * GH, P = GW * PH, bottom = GH - 1, Z = GW / 120;  // Z: how fine t
 const SOLID = 10;                 // the picture whose turn it is, in the grid of what's where
 const BRUSH = 7 * Z, DRIP = 9;    // wet sand lets go this many ticks after the finger
 const GLOW = 210, FAR = 4;        // glow of sand that may leave anywhere; how far a grain looks for a way down
-const WORN = .1;                  // a picture this worn falls apart
+const CRUMB = 40 * Z * Z;         // a scrap smaller than this can't hold on
 // A grain's push u: speed (1/16 grain per tick) * 8 + 4 if it is in the air + the way it slides (0 none, 1 left, 2 right).
 const WAY = new Int8Array([0, -1, 1, 0]), AIR = 4;
 
@@ -19,7 +19,7 @@ export class Sim {
     this.seen = new Int32Array(N); this.mark = 0; this.list = new Int32Array(N); this.view = b(); this.viewed = -1;
     this.pc = p(); this.pv = p(); this.pd = p(); this.pw = p(); this.picDirty = true;
     this.layers = []; this.count = []; this.first = []; this.picLeft = 0;        // count[layer][colour]: still in the picture
-    this.layer = -1; this.wait = 0; this.fall = 0; this.cut = false; this.hold = []; this.drip = []; // the picture that can be rubbed now; waiting for the next; falling apart; something was cut; where it's held
+    this.layer = -1; this.wait = 0; this.cut = false; this.hold = []; this.drip = []; // the picture that can be rubbed now; waiting for the next; something was cut; where it's held
     this.loose = new Int32Array(10); this.glowing = new Int32Array(10); this.shining = 0; this.pile = 0; this.air = 0; this.lies = new Int32Array(8); // pile: lies on the counter (lies: by colour). air: on its way down
     this.shake = false; this.room = Infinity; this.things = []; this.events = []; this.tiltT = 0; this.awake = 0; this.t = 0; this.lost = 0; this.noped = -99;
     this.r = this.tiltNow = .5; this.r = (seed * 2654435761) | 0; this.tiltNow = 0; // born as fractions: changing kind later would make the engine throw its fast code away in the middle of a game
@@ -50,7 +50,7 @@ export class Sim {
   }
   // Picture d becomes solid: it's its turn.
   place(d) {
-    const { a, hold } = this, L = this.layers[d]; this.layer = d; this.fall = this.wait = 0; hold.length = 0; if (!L) return;
+    const { a, hold } = this, L = this.layers[d]; this.layer = d; this.wait = 0; hold.length = 0; if (!L) return;
     for (let i = 0; i < P; i++) if (L[i]) { a[i] = SOLID; this.u[i] = 0; }
     for (let i = 0; i < P; i++) if (a[i] === SOLID) { const x = i % GW; if (i < GW || !x || x === GW - 1 || a[i - 1] === WALL || a[i + 1] === WALL || a[i - GW] === WALL || a[i + GW] === WALL) hold.push(i); } // top, sides and brass hold it
   }
@@ -99,18 +99,25 @@ export class Sim {
     if (drip.length) { this.drip.push({ t: t + DRIP, list: drip }); this.emit({ t: 'wet', x: x1, y: y1, color: pc[drip[0]], n: drip.length }); }
     if (n) this.emit({ t: 'rub', x: sx / n, y: sy / n, color: by.indexOf(Math.max(...by)), n }); return n + drip.length;
   }
-  // What has lost all hold breaks off and comes down in one piece.
+  // What has lost all hold breaks off and comes down in one piece. Scraps hardly bigger than a crumb let go as well: nobody should have to hunt for them. The rest is the player's.
   check() {
-    const { a: c, seen, list, hold } = this, mark = ++this.mark; this.cut = false; let end = 0; for (const i of hold) if (c[i] === SOLID && seen[i] !== mark) { seen[i] = mark; list[end++] = i; }
-    while (end) { const i = list[--end], x = i % GW; let j = i - GW; if (j >= 0 && c[j] === SOLID && seen[j] !== mark) { seen[j] = mark; list[end++] = j; } j = i + GW; if (c[j] === SOLID && seen[j] !== mark) { seen[j] = mark; list[end++] = j; } if (x && c[j = i - 1] === SOLID && seen[j] !== mark) { seen[j] = mark; list[end++] = j; } if (x < GW - 1 && c[j = i + 1] === SOLID && seen[j] !== mark) { seen[j] = mark; list[end++] = j; } }
+    const { a: c, seen, list, hold } = this, mark = ++this.mark; this.cut = false; let end = 0;
+    for (const s of hold) if (c[s] === SOLID) this.film(s);
+    for (const s of hold) if (c[s] === SOLID && seen[s] !== mark) {
+      const from = end; seen[s] = mark; list[end++] = s;
+      for (let h = from; h < end; h++) { const i = list[h], x = i % GW; for (let q = 0; q < 4; q++) { const j = q === 0 ? i - GW : q === 1 ? i + GW : q === 2 ? (x ? i - 1 : -1) : x < GW - 1 ? i + 1 : -1; if (j >= 0 && j < P && c[j] === SOLID && seen[j] !== mark) { seen[j] = mark; list[end++] = j; } } }
+      if (end - from < CRUMB) { for (let h = from; h < end; h++) this.loosen(list[h]); end = from; }
+    }
     let n = 0, sx = 0, sy = 0; for (let i = P - 1; i >= 0; i--) if (c[i] === SOLID && seen[i] !== mark) { this.loosen(i, true); n++; sx += i % GW; sy += i / GW | 0; }
     this.cut = false; if (n > 150 * Z * Z) this.emit({ t: 'break', x: sx / n, y: sy / n, n });
   }
-  // Nearly gone: the rest lets go, from the bottom up, and comes down as one avalanche.
-  crumble() {
-    const { a: c, pv, layer } = this, line = PH * (1.15 - this.fall++ / 45); if (this.fall === 1) this.emit({ t: 'crumble', layer });
-    for (let y = Math.max(0, line | 0); y < PH; y++) for (let x = 0, i = y * GW; x < GW; x++, i++) if (c[i] === SOLID && y > line + (pv[i] * 37 & 255) * .1 * Z + Math.sin(x / 11 / Z + layer) * 6 * Z) this.loosen(i);
+  // Where there's only a film of sand left on the glass, it comes off.
+  film(i) {
+    const { a: c } = this, x = i % GW, D = 2 * Z, s = i < GW ? GW : !x ? 1 : x === GW - 1 ? -1 : 0; if (!s || c[i + D * s] === SOLID || c[i + 1] === WALL || c[i - 1] === WALL || c[i + GW] === WALL) return;
+    for (let q = 0; q < D; q++) this.loosen(i + q * s);
   }
+  // How much of the picture whose turn it is still stands, 0 to 1.
+  get rest() { return this.size(this.layer, true) / (this.size(this.layer) || 1); }
 
   // The claw takes a whole patch of one colour, from anywhere, straight to its buckets. Loose sand of that colour just glows and finds its own way.
   pinch(x, y) {
@@ -233,7 +240,7 @@ export class Sim {
   slump() {
     const { a: c, u, lo, hi } = this, cap = this.g < .8 ? 5 : 10; let a = GW, b = -1, high = GH, moved = 0;
     for (let y = GH - 1; y >= 0; y--) { if (lo[y] < a) a = lo[y]; if (hi[y] > b) b = hi[y]; if (hi[y] >= 0) high = y; } a = Math.max(0, a - 2); b = Math.min(GW - 1, b + 2); if (a > b) return 0;
-    for (let pass = 0; pass < (high < PH - 4 ? 2 : 1); pass++) { const T = pass ? this.ledge : this.top;
+    for (let pass = 0; pass < (high < PH - 4 ? 4 : 1); pass++) { const T = pass ? this.ledge : this.top;
       for (let x = a; x <= b; x++) {
         if (!pass) { let i = bottom * GW + x, y = bottom; while (y > 3 && (c[i] !== 0 || c[i - GW] !== 0 || c[i - 2 * GW] !== 0)) { y--; i -= GW; } T[x] = y + 1; } // the counter: how high sand stands, from the floor up
         else { let y = high, i = high * GW + x; while (y < PH && (c[i] === 0 || c[i] > SILT || u[i] & AIR)) { y++; i += GW; } T[x] = y < PH ? y : -1; }                       // ledges: the highest sand that lies still
@@ -257,9 +264,10 @@ export class Sim {
   step() {
     this.t++; if (this.tiltT) { this.tiltT--; this.tiltNow = this.tiltT ? Math.sin((1 - this.tiltT / 70) * Math.PI * 2) * .8 * (this.tiltT / 70) : 0; }
     while (this.drip.length && this.drip[0].t <= this.t) for (const i of this.drip.shift().list) this.loosen(i);
-    if (this.layers[this.layer]) { const n = this.size(this.layer, true); if (!n) this.next(); else if (this.fall) this.crumble(); else if (this.t % 5 === 0) { if (this.cut) this.check(); if (n <= this.size(this.layer) * WORN) { let all = n; for (let k = 1; k < 7; k++) all += this.loose[k]; if (all < this.room * .85 || n < this.size(this.layer) * .025 && this.pile + this.air + n < this.room * .85) this.crumble(); } } } // the rest only comes down by itself once there's room for it
+    if (this.layers[this.layer]) { if (!this.size(this.layer, true)) this.next(); else if (this.cut && this.t % 5 === 0) this.check(); }
     if (this.things.length) this.treasures(); if (this.layer >= this.layers.length && this.layers.length && this.t % 3 === 0 && ++this.wait > 15 && this.wait < 400) this.clear(this.wait > 90); // after the last picture as well
     if (this.awake > 0) { const n = this.seek() + this.flow() + this.slump(); this.awake = n ? 4 : this.awake - 1; }
+    else if (this.t % 10 === 0 && this.to >= 0 && this.seek()) this.awake = 4; // all quiet, but a bucket may be rolling past under sand that lies buried
     if (this.t % 5 === 0) this.weigh();
   }
 }

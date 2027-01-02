@@ -18,8 +18,10 @@ export class Fx {
   pour(x, y, m, tones, n) {
     for (let i = Math.min(5, 1 + n / 20); i > 0 && this.rain.length < 900; i--) this.rain.push({ x: x + (Math.random() - .5) * 9, y: y - Math.random() * 6, y0: y, tx: m.x + (Math.random() - .5) * m.w * .5, ty: m.y + 4, x0: x, v: 30 + Math.random() * 50, r: .8 + Math.random() * .7, color: tones[Math.random() * 3 | 0] });
   }
-  // An image that sails from a to b on an arc, then calls done.
-  send(img, a, b, size, done) { this.fly.push({ img, a, b, size, done, t: 0 }); }
+  // An image that sails from a to b on an arc, then calls done. show: first it pops up at a and shines for so many seconds.
+  send(img, a, b, size, done, show = 0) { this.fly.push({ img, a, b, size, done, t: 0, show, age: 0 }); }
+  // Light bursting out of a treasure
+  rays(x, y, r, a, turn) { const c = this.ctx; c.save(); c.translate(x, y); c.rotate(turn); c.globalAlpha = a; c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(0, 0, r * .1, 0, 0, r); g.addColorStop(0, '#fff3c4'); g.addColorStop(.35, '#ffc94d99'); g.addColorStop(1, '#ffb02e00'); c.fillStyle = g; c.beginPath(); for (let i = 0; i < 12; i++) { const q = i * Math.PI / 6, w = i % 2 ? .07 : .13, l = i % 2 ? r * .78 : r; c.moveTo(0, 0); c.lineTo(Math.cos(q - w) * l, Math.sin(q - w) * l); c.lineTo(Math.cos(q + w) * l, Math.sin(q + w) * l); } c.fill(); c.beginPath(); c.arc(0, 0, r * .5, 0, 6.3); c.fill(); c.restore(); }
   clear() { this.p.length = this.fly.length = this.rain.length = 0; }
   draw(dt) {
     const c = this.ctx, busy = this.p.length + this.fly.length + this.rain.length; if (!busy && !this.was) return; this.was = busy;
@@ -37,7 +39,11 @@ export class Fx {
     }
     this.p.length = n; c.globalAlpha = 1;
     this.fly = this.fly.filter(f => {
-      f.t += dt / .75; const t = Math.min(1, f.t), e = t * t * (3 - 2 * t), s = f.size * (1 + Math.sin(t * 3.14) * .9 - t * .35);
+      if (f.age < f.show) { // look what came out
+        if (!f.age) for (let i = 0; i < 60; i++) this.spark(f.a.x, f.a.y, i % 3 ? '#ffd978' : '#fff6dc', 1.5); f.age += dt; const q = Math.min(1, f.age / .22), z = f.size * (1 + .75 * (1 - (1 - q) ** 3) + Math.sin(Math.min(1, f.age / .4) * 3.14) * .25); this.rays(f.a.x, f.a.y, f.size * 2.3 * q, Math.min(1, (f.show - f.age) * 4, q) * .9, f.age * .9);
+        if (f.img?.complete && f.img.naturalWidth) { const k = f.img.naturalHeight / f.img.naturalWidth; c.drawImage(f.img, f.a.x - z / 2, f.a.y - z * k / 2, z, z * k); } return true;
+      }
+      f.t += dt / .75; const t = Math.min(1, f.t), e = t * t * (3 - 2 * t), s = f.size * (f.show ? 1.75 - t * 1.1 : 1 + Math.sin(t * 3.14) * .9 - t * .35);
       const x = f.a.x + (f.b.x - f.a.x) * e, y = f.a.y + (f.b.y - f.a.y) * e - Math.sin(t * 3.14) * 70;
       if (Math.random() < .7) this.spark(x, y, '#ffd978', .3);
       if (f.img?.complete && f.img.naturalWidth) { const k = f.img.naturalHeight / f.img.naturalWidth; c.save(); c.translate(x, y); c.rotate(Math.sin(t * 6.3) * .25); c.drawImage(f.img, -s / 2, -s * k / 2, s, s * k); c.restore(); }

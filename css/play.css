@@ -7,6 +7,12 @@
 #crab { position: absolute; pointer-events: none; }
 #sand { cursor: grab; } body[data-tool] #sand { cursor: crosshair; }
 
+/* the stars you still have, and the line that guards the next one */
+#stars { position: absolute; transform: translateX(-50%); display: none; gap: 2px; } #stars.on { display: flex; } #stars span { position: relative; height: 100%; aspect-ratio: 1; } #stars img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px #1a102488); } #stars .lit { transition: transform .35s, opacity .35s; } #stars .out .lit { transform: scale(1.8) rotate(40deg); opacity: 0; }
+#line { position: absolute; pointer-events: none; display: none; } #line.on { display: block; } #line div { position: absolute; left: 0; right: 0; display: flex; align-items: center; transform: translateY(-50%); transition: top .5s var(--spring); }
+#line.near img { animation: fret .32s infinite alternate ease-in-out; } #line.near s { background: repeating-linear-gradient(90deg, #ff8a5c 0 7px, #0000 7px 14px); opacity: 1; } @keyframes fret { from { transform: rotate(-14deg) scale(1.08); } to { transform: rotate(14deg) scale(1.22); } }
+#line s { flex: 1; height: 2px; margin-left: 4px; background: repeating-linear-gradient(90deg, #ffd978 0 7px, #0000 7px 14px); opacity: .8; filter: drop-shadow(0 1px 1px #000a); } #line img, .fallen { width: clamp(22px, calc(var(--met) * .95), 30px); margin: 0 3px; filter: drop-shadow(0 2px 2px #000a); } .fallen { position: fixed; z-index: 43; margin: 0; }
+
 /* progress: an enamel sign with a tube that fills, and the treasures */
 #goals { position: fixed; z-index: 5; --rim: 24px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 15px; filter: drop-shadow(0 4px 5px #1a102466); }
 .paidin { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; } .paidin b { font: 400 calc(var(--gh) * .36)/1 Display; min-width: 2.1em; } .paidin small { display: none; }

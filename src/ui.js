@@ -1,6 +1,6 @@
 // The bank's furniture: every screen, the HUD and where things stand. main.js tells it what to show.
 import { installButton } from './install.js';
-import { WORLDS, TOOLS, GW } from './data.js';
+import { WORLDS, TOOLS, GW, GH } from './data.js';
 import { save } from './save.js';
 import { ART, develop, ink, sandUrl } from './pix.js';
 import { Belt, DEEP } from './belt.js';
@@ -37,6 +37,7 @@ export class UI {
     $('#goals').classList.add('sign');
     $('#tools').innerHTML = Object.entries(TOOLS).map(([id, t]) => { return `<button class="tool" data-tool="${id}" data-do="tool:${id}" aria-label="${t.name}. ${t.text}"><i>${pic('ui/tool-' + id)}</i><span>${t.name}</span></button>`; }).join('');
     this.meter = add('<div id="score" aria-hidden="true"><i class="lamp"></i></div>', $('#stage')); this.digits = [];
+    this.row = add(`<div id="stars" aria-hidden="true">${[0, 1, 2].map(() => `<span>${pic('ui/star-off')}${pic('ui/star-on', 'lit')}</span>`).join('')}</div>`, $('#stage')); this.line = add(`<div id="line" aria-hidden="true"><div><s></s>${pic('ui/star-on')}</div></div>`, $('#stage')); // the stars still to be had, and the line on the counter that costs the next one
     add(knob('pause', 'pause', 'Pause', 'stop'));
     this.el = {}; for (const s of ['title', 'map', 'won', 'lost', 'pause', 'howto']) this.el[s] = add(`<section class="screen ${s}"></section>`);
     add('<div id="toast" class="paper" role="status"></div>'); add('<div id="note" class="paper" role="status">Ready to play offline</div>'); add('<div id="shutter"><div class="plate"></div></div>');
@@ -145,12 +146,12 @@ export class UI {
 
   draw_won(el, g) {
     const L = g.level, i = g.index ?? L.world * PER + L.n - 1; if (this.booked !== g) { this.booked = g; this.result = save.win(i, g.stars, g.score); if (this.result.first) this.fresh = i; }
-    const r = this.result, full = L.n === PER && r.first, say = [[], ['Banked. The artist need not know.', 'It all counts. Some of it twice.', 'The paperwork is in order. Just.'], ['Tidy work. Barely a grain on the floor.', 'The gulls are talking about you.', 'Very solid, for sand.'], ['Flawless. The manager needs a moment.', 'Not a grain out of place.', 'A masterpiece, now in buckets.']][g.stars] || ['Banked.'];
+    const r = this.result, full = L.n === PER && r.first, say = ['Flawless. The manager needs a moment.', 'Not a grain out of place.', 'A masterpiece, now in buckets.'];
     const pics = (L.pics || ['picture']).slice(0, 3), head = L.title || 'Deposit';
     el.innerHTML = `<div class="scrim"></div><div class="till">${pic('crab/big', 'big')}<div class="bar"></div><div class="mouth"><div class="receipt paper"><header><b>Sandbank</b><small>${WORLDS[L.world].name}, no. ${L.n}</small></header><h2>${head}</h2>
       <div class="prints" data-n="${pics.length}">${pics.map((p, k) => `<figure style="--r:${[-3.5, 2.5, -1.5][k]}deg;--d:${.75 + k * .14}s"><span class="stamped"><canvas data-pic="${L.world},${p}" width="240" height="256"></canvas></span><figcaption></figcaption></figure>`).join('')}</div>
       <div class="seals">${[0, 1, 2].map(k => `<span>${pic('ui/star-off')}${k < g.stars ? pic('ui/star-on', 'seal', `style="--d:${1.2 + k * .24}s"`) : ''}</span>`).join('')}</div>
-      <dl>${g.full ? `<dt>Buckets filled</dt><dd>${g.full}</dd>` : ''}<dt class="sum">Banked</dt><dd class="sum" data-count></dd></dl><p>${full ? `${WORLDS[L.world].name} is fully funded.` : pick(say, i + g.score)}</p><i class="code"></i><em class="ink paid">${r.record && !r.first ? 'New best' : 'Paid in'}</em>${pic('ui/stamp', 'stamper')}</div></div></div>
+      <dl><dt>Counter at most</dt><dd>${Math.round(g.peak * 100)}% full</dd><dt class="sum">Banked</dt><dd class="sum" data-count></dd></dl><p>${full ? `${WORLDS[L.world].name} is fully funded.` : g.rescued ? 'The clean sweep cost you two stars.' : g.stars < 3 ? `Keep it under ${Math.round(g.par[2 - g.stars] * 100)}% for ${['two', 'three'][g.stars - 1]} stars.` : pick(say, i + g.score)}</p><i class="code"></i><em class="ink paid">${r.record && !r.first ? 'New best' : 'Paid in'}</em>${pic('ui/stamp', 'stamper')}</div></div></div>
       <div class="row">${knob('book', 'map', 'All levels')}${i >= TOTAL - 1 ? btn('All levels', 'map', 'main') : btn('Next picture', 'next', 'main')}${knob('again', 'retry', 'Play again')}</div>`;
     develop(el);
     this.count($('[data-count]', el), g.score, 600, 900);
@@ -173,7 +174,7 @@ export class UI {
   howto(then) { this.back = { screen: this.screen, then }; this.show('howto'); }
   closeHow() { save.mark('how'); const b = this.back; this.back = null; if (b?.then) b.then(); else this.show(b?.screen || 'title', this.game); }
   draw_howto(el) {
-    el.innerHTML = `<div class="scrim" data-do="shut"></div><div class="leaflet paper"><h2>How it works</h2><div class="demo"><div class="arch"><canvas class="art"></canvas></div><div class="mini belt"></div><canvas class="fly"></canvas><svg class="hand" viewBox="0 0 64 80"><path d="M22 44V12a7 7 0 0 1 14 0v22l2-.5a5.5 5.5 0 0 1 7 3 5.5 5.5 0 0 1 7 2.5 5.5 5.5 0 0 1 7 5V58q0 18-17 18h-7q-9 0-14-9L9 49q-2-5 2.5-7.5t10.5 2.5z"/></svg></div><ol><li><b>Dig</b> the picture away from below.</li><li>Catch each colour in <b>its own bucket</b>.</li><li>Don’t let the <b>counter</b> overflow.</li></ol>${btn(this.back?.then ? 'Open the doors' : 'Got it', 'shut', 'main')}</div>`;
+    el.innerHTML = `<div class="scrim" data-do="shut"></div><div class="leaflet paper"><h2>How it works</h2><div class="demo"><div class="arch"><canvas class="art"></canvas></div><div class="mini belt"></div><canvas class="fly"></canvas><svg class="hand" viewBox="0 0 64 80"><path d="M22 44V12a7 7 0 0 1 14 0v22l2-.5a5.5 5.5 0 0 1 7 3 5.5 5.5 0 0 1 7 2.5 5.5 5.5 0 0 1 7 5V58q0 18-17 18h-7q-9 0-14-9L9 49q-2-5 2.5-7.5t10.5 2.5z"/></svg></div><ol><li><b>Dig</b> the picture away from below.</li><li>Catch each colour in <b>its own bucket</b>.</li><li>Keep the <b>counter</b> below the star line, or you lose stars.</li></ol>${btn(this.back?.then ? 'Open the doors' : 'Got it', 'shut', 'main')}</div>`;
     this.stopDemo(); const me = this.demo = {}, steps = $$('li', el);
     import('./demo.js').then(m => { if (this.demo === me) me.end = m.demo($('.demo', el), this.grain, n => steps.forEach((s, i) => s.classList.toggle('on', i === n))); }).catch(e => console.warn(e));
   }
@@ -183,7 +184,7 @@ export class UI {
   hud(g) {
     if (!g?.belt) return; const box = $('#goals'), things = g.things || [], night = !!g.level.endless;
     if (this.goalsFor !== g) { // a new level
-      this.goalsFor = g; this.had = []; this.charged = {}; this.scoreAt = g.score; this.scoreShown = this.pct = -1; const n = night ? 1 : g.level.pics?.length || 1;
+      this.starLine(g); this.goalsFor = g; this.had = []; this.charged = {}; this.scoreAt = g.score; this.scoreShown = this.pct = -1; const n = night ? 1 : g.level.pics?.length || 1;
       box.innerHTML = `<div class="paidin"><b></b><small></small><s><u></u>${Array.from({ length: n - 1 }, (_, i) => `<i style="left:${(i + 1) / n * 100}%"></i>`).join('')}</s></div>`; this.tube = $('u', box);
     }
     while (this.had.length < things.length) { const o = things[this.had.length]; this.had.push(''); // at night new treasures keep turning up
@@ -196,7 +197,7 @@ export class UI {
       const have = Math.min(o.have, o.need), now = `${have}/${o.need}`, was = this.had[i]; if (now === was) return; this.had[i] = now; const el = box.children[i + 1], done = have >= o.need;
       $('b', el).textContent = o.need > 1 && !night ? now : ''; el.classList.toggle('done', done); el.classList.toggle('gone', done && night); if (was) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } box.classList.toggle('tight', this.had.length > 1 && !night);
     });
-    this.belt.hud(g);
+    this.belt.hud(g); if (g.stars > 1) this.line.classList.toggle('near', g.high > g.par[3 - g.stars] - .13);
     for (const b of this.toolEls ??= $$('.tool')) {
       const id = b.dataset.tool, k = clamp(g.charge?.[id] ?? 0, 0, 1), was = this.charged[id]; if (Math.abs(k - (was ?? -1)) < .004) continue; this.charged[id] = k;
       b.style.setProperty('--k', k); b.classList.toggle('ready', k >= 1); b.classList.remove('ring'); if (was !== undefined && k >= 1) { void b.offsetWidth; b.classList.add('ring'); }
@@ -218,6 +219,23 @@ export class UI {
     f.animate([{ transform: at(14, .3, -8), opacity: 0 }, { transform: at(-10, 1.18, 3), opacity: 1, offset: .16 }, { transform: at(-16, 1), opacity: 1, offset: .3 }, { transform: at(-44, 1), opacity: 1, offset: .74 }, { transform: at(-62, .9), opacity: 0 }], { duration: 1250, easing: 'ease-out' }).onfinish = () => f.remove();
   }
 
+  // What a treasure just did: its name, and below it the good news
+  gift(name, text, x, y, color) {
+    const f = document.createElement('div'); f.className = 'float gift'; f.innerHTML = `<small>${name}</small>${text}`; f.style.color = color; document.body.append(f); const w = f.offsetWidth; x = clamp(x - w / 2, 8, innerWidth - w - 8); y -= f.offsetHeight;
+    const at = (dy, s, r = 0) => `translate(${x}px,${y + dy}px) scale(${s}) rotate(${r}deg)`;
+    f.animate([{ transform: at(24, .3, -6), opacity: 0 }, { transform: at(-4, 1.14, 2), opacity: 1, offset: .09 }, { transform: at(0, 1), opacity: 1, offset: .16 }, { transform: at(-8, 1), opacity: 1, offset: .84 }, { transform: at(-26, .94), opacity: 0 }], { duration: 2300, easing: 'ease-out' }).onfinish = () => f.remove();
+  }
+  // The star line: sand over it costs the star that hangs there. Then the next one, higher up, is at stake.
+  starLine(g) {
+    const n = g.stars, on = n > 1 && !g.level.endless && !g.rescued; this.line.classList.toggle('on', on); this.row.classList.toggle('on', !g.level.endless); [...this.row.children].forEach((s, i) => s.classList.toggle('out', i >= n));
+    if (on) this.line.firstChild.style.top = (GH - (GH - g.limit) * g.par[3 - n]) / GH * 100 + '%';
+  }
+  dropStar(left) { // it comes off its line and is gone from the row as well
+    const s = $('img', this.line), r = s.getBoundingClientRect(), f = s.cloneNode(); f.className = 'fallen'; f.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; document.body.append(f);
+    f.animate([{ transform: 'none' }, { transform: 'translateY(-26px) rotate(-30deg) scale(1.3)', offset: .25 }, { transform: 'translateY(150px) rotate(200deg) scale(.7)', opacity: 0 }], { duration: 900, easing: 'ease-in' }).onfinish = () => f.remove();
+    this.float('Star lost', r.left + r.width / 2, r.top - 8, '#ffb39a'); if (this.game) this.starLine(this.game);
+  }
+
   // ---- who stands where ----
   layout() {
     const W = innerWidth, H = innerHeight, pad = getComputedStyle(this.probe), [T, R, B, L] = ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(pad['padding' + k]) || 0), wide = W > H * 1.05, root = document.body.style;
@@ -236,7 +254,7 @@ export class UI {
     }
     ramp.tilt = Math.atan(ramp.D[1] / ramp.D[0]) * 57.3; root.setProperty('--th', th + 'px'); this.belt?.layout({ x0, k, end, y: by, bh, rail, ...ramp });
     css('#stage', { left: x, top: y, width: w, height: h }); css('#sand', { left: w * ix / fw, top: h * iy / fh, width: w * iw / fw, height: h * ih / fh });
-    css('#crab', { left: cx, top: ledge * h / fh - ch * .97, width: ch * this.crabK, height: ch }); css(this.meter, { bottom: h - ledge * h / fh - 1, right: w * .03, height: met });
+    css('#crab', { left: cx, top: ledge * h / fh - ch * .97, width: ch * this.crabK, height: ch }); css(this.meter, { bottom: h - ledge * h / fh - 1, right: w * .03, height: met }); const r0 = cx + ch * this.crabK * .92, r1 = w * .97 - (this.meter.offsetWidth || met * 3.3), star = Math.min(met * .9, (r1 - r0) / 3.3); css(this.row, { bottom: h - ledge * h / fh, height: star, left: (r0 + r1) / 2 }); css(this.line, { left: w * ix / fw, top: h * iy / fh, width: w * iw / fw, height: h * ih / fh });
     for (const [k, v] of [['--met', met], ['--gh', goalsH], ['--g', g], ['--vault', y + h * .16]]) root.setProperty(k, v + 'px');
   }
 }

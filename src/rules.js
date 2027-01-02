@@ -8,6 +8,7 @@ export const ROOM = (GH - LIMIT) * GW;                 // this much sand fits on
 export const REACH = 30 * Z / 2;                       // a bucket catches what lies this far to both sides of its middle
 const SHOW = 3;                                        // so many waiting buckets are seen: their order stays as it is
 const PITCH = 60, EDGE = 30;                           // closest distance between two buckets; how far out of sight one turns round
+export const PAR = [.65, .85];                         // the counter's star lines: three stars if it never filled up to the first, two if it stayed under the second
 const random = seed => { let r = seed >>> 0; return () => { let t = r = (r + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 const SAND = Uint8Array.from({ length: 19 }, (_, k) => (k + 2) / 3 | 0); // picture value -> colour
 
@@ -67,9 +68,9 @@ export class Game {
     // The belt: places that roll along evenly, some of them out of sight, each with a bucket or free.
     const o = this.rules; this.ids = this.paid = this.last = 0; this.stream = 1200; this.near = new Int32Array(8); this.coming = null; this.deep = -1; this.next = deal(sim.layers, o, o.seed ?? (level.endless ? seed : level.n * 7 + level.world * 100)); this.places = Array(o.belt).fill(null); this.loop = Math.max(GW + 2 * EDGE, o.belt * PITCH) + o.far; this.roll = EDGE + GW * .06; this.speed = o.speed * 1.2 * Z / 2;
     for (let i = o.belt - 1; i >= 0; i--) this.places[i] = this.fresh(); this.move();
-    this.total = this.left = sim.picLeft; this.score = 0; this.full = 0; this.streak = 0; this.lastFull = -999; this.used = { pinch: 0, tilt: 0, swap: 0 }; this.found = 0;
+    this.total = this.left = sim.picLeft; this.score = 0; this.full = 0; this.streak = 0; this.lastFull = -999; this.used = { pinch: 0, tilt: 0, swap: 0 };
     this.room = sim.room = ROOM * this.rules.counter; this.limit = Math.round(GH - (GH - LIMIT) * this.rules.counter); // how much the counter holds, and the row up to which that is
-    this.charge = { pinch: 0, tilt: 0, swap: .5, ...level.charge }; this.fill = 0; this.peak = 0; this.danger = 0; this.over = 0; this.state = 'play'; this.stars = 0; this.rescued = false; this.par = level.par || [.45, .7];
+    this.charge = { pinch: 0, tilt: 0, swap: .5, ...level.charge }; this.fill = this.high = this.peak = 0; this.danger = 0; this.over = 0; this.state = 'play'; this.stars = level.endless ? 0 : 3; this.rescued = false; this.par = level.par || PAR;
     sim.take = (place, color, glow) => this.take(place, color, glow); sim.events.length = 0;
   }
   shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = this.rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -145,17 +146,27 @@ export class Game {
   // Too full: once per level the counter is cleared, every grain into its own bucket.
   second() { if (this.rescued || this.state !== 'lost') return false; this.rescued = true; this.state = 'play'; this.over = 0; this.sim.tilt(); return true; }
 
+  // How high the counter stands, without the splash of something that just landed. Over a star line, the star is gone.
+  tide() { this.high += (Math.min(1, this.fill) - this.high) * .04; this.peak = Math.max(this.peak, this.high); const n = this.rescued || this.peak > this.par[1] ? 1 : this.peak > this.par[0] ? 2 : 3; if (n < this.stars) { this.stars = n; this.sim.emit({ t: 'star', left: n }); } }
+
   step() {
     const sim = this.sim; if (this.state !== 'lost') this.turn(); sim.step(); if (this.state !== 'play') return; if (this.things.length) this.treasure();
     this.stream = Math.min(1200, this.stream * .992 + this.paid); if (this.paid) { for (const k in TOOLS) this.charge[k] = Math.min(1, this.charge[k] + this.paid / TOOLS[k].cost); this.paid = 0; }
-    this.fill = sim.pile / this.room; this.peak = Math.max(this.peak, Math.min(1, this.fill)); this.danger += (Math.max(0, Math.min(1, ((sim.pile + sim.air) / this.room - .45) / .5)) - this.danger) * .1;
+    this.fill = sim.pile / this.room; this.tide(); this.danger += (Math.max(0, Math.min(1, ((sim.pile + sim.air) / this.room - .45) / .5)) - this.danger) * .1;
     if (this.level.endless) this.more();
-    else if (!this.left) { this.state = 'won'; this.danger = 0; this.stars = this.rescued ? 1 : this.peak <= this.par[0] ? 3 : this.peak <= this.par[1] ? 2 : 1; this.score = Math.round(this.score); return; }
+    else if (!this.left) { this.state = 'won'; this.danger = 0; this.score = Math.round(this.score); return; }
     else if (!sim.layers[sim.layer]) { if (!this.last) { this.last = sim.t; } if (sim.t - this.last > 40 && sim.glowing.every((n, k) => n === sim.loose[k])) this.last = sim.t; else if (sim.t - this.last === 40) sim.send(); } // the last picture is gone: whatever still lies there pays itself in
     this.over = this.fill >= 1 ? this.over + 1 : 0; if (this.over > 75) { this.state = 'lost'; this.danger = 1; this.score = Math.round(this.score); }
   }
-  // A treasure that gets to the floor fills the emptiest tool.
-  treasure() { let n = 0; for (const g of this.things) n += g.have = this.sim.things.filter(o => o.type === g.type && o.got).length; if (n > this.found) { this.found = n; this.score += 100; const k = Object.keys(TOOLS).sort((a, b) => this.charge[a] - this.charge[b])[0]; this.charge[k] = 1; } }
+  // A treasure that gets to the counter goes off. Most pay in everything loose of the colour there's most of, the gold bar clears the whole counter, the key charges every tool. With hardly any sand there it's a charged tool instead.
+  treasure() {
+    const { sim } = this; for (const o of sim.things) if (o.got && !o.spent) {
+      o.spent = true; this.things.find(g => g.type === o.type).have++; this.score += 100; const x = o.x + o.w / 2, { lies } = sim; let color = 0, tool = null, kind = o.type === 'key' ? 'tools' : o.type === 'bar' ? 'all' : 'color';
+      for (let k = 1; k < 7; k++) if (lies[k] > lies[color]) color = k; if (kind !== 'tools' && (kind === 'all' ? sim.pile : lies[color]) < this.room * .06) kind = 'tool';
+      if (kind === 'tools') for (const k in TOOLS) this.charge[k] = 1; else if (kind === 'all') sim.tilt(); else if (kind === 'color') sim.send(color); else { tool = Object.keys(TOOLS).sort((a, b) => this.charge[a] - this.charge[b])[0]; this.charge[tool] = 1; }
+      sim.emit({ t: 'gift', type: o.type, kind, color, tool, x });
+    }
+  }
 
   // Endless: as soon as the last picture is being rubbed, another one is hung behind it, with its own buckets. The belt follows you less and less, and the counter gets smaller.
   more() {

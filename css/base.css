@@ -61,5 +61,6 @@ button:focus-visible { outline: 3px solid #ffd978; outline-offset: 2px; border-r
 #toast.on { opacity: 1; transform: translate(-50%, 0) rotate(-1.4deg); transition: .32s var(--spring); }
 @media (max-height: 480px) and (orientation: landscape) { #toast { max-width: 224px; padding: 9px 14px 8px; font-size: 14px; } }
 .float { position: fixed; z-index: 44; left: 0; top: 0; pointer-events: none; font: 400 30px/1 Display; letter-spacing: .02em; white-space: nowrap; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 3px 2px #0006); }
+.float.gift { text-align: center; line-height: 1.02; } .float.gift small { display: block; font: 400 21px/1.15 Display; color: #fff6e6; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; } }

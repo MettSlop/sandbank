@@ -96,14 +96,28 @@ function events() {
     }
     else if (e.t === 'break') { shake = Math.max(shake, Math.min(.9, .25 + e.n / 5000)); fx.dust?.(x, y, 60 * k, '#e9dcc3'); }
     else if (e.t === 'shown') { crab.play('cheer'); }
-    else if (e.t === 'got') { const i = (game.things || []).findIndex(g => g.type === e.type), el = document.querySelectorAll('#goals .thing')[i] ?? $('#goals'); fx.send(art[e.type], { x, y }, center(el), THINGS[e.type].w * k, () => el.animate?.([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 260 })); crab.play('cheer'); }
+    else if (e.t === 'free') { for (let i = 0; i < 26; i++) fx.spark(x, y, i % 3 ? '#ffd978' : '#fff6dc', .9); ui.float(THINGS[e.type].name, x, y - 26 * k); }
+    else if (e.t === 'gift') { // a treasure reached the counter: show it, say what it does, and send it to where it does it
+      const from = { x, y: r.bottom - 52 * k }, i = game.things.findIndex(g => g.type === e.type), tools = e.kind === 'tools' ? Object.keys(TOOLS) : e.tool ? [e.tool] : [], to = tools.length ? tools.map(t => $(`#tools [data-tool="${t}"] i`)) : [document.querySelectorAll('#goals .thing')[i] ?? $('#goals')];
+      for (const el of to) fx.send(art[e.type], from, center(el), THINGS[e.type].w * k, () => el.animate?.([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300 }), .95);
+      ui.gift(THINGS[e.type].name, e.kind === 'color' ? `${WORLDS[world].colors[e.color - 1]} paid in` : e.kind === 'all' ? 'Counter cleared' : e.kind === 'tools' ? 'All tools charged' : `${TOOLS[e.tool].name} charged`, from.x, from.y - THINGS[e.type].h * k * 1.3, e.color && e.kind === 'color' ? tones(e.color)[2] : '#ffe9b0');
+      shake = Math.max(shake, .7); crab.play('cheer');
+    }
+    else if (e.t === 'star') { ui.dropStar(e.left); }
   }
+}
+
+// Only scraps are left of the picture and nobody finds them: point at one.
+let still = 0, rest = 0;
+function scraps() {
+  const s = game.sim, n = s.size(s.layer, true); still = n && n === rest && s.rest < .08 && game.fill < .5 && game.state === 'play' ? still + 1 : 0; rest = n; if (still < 4) return; still = -2;
+  const at = s.a.indexOf(10), r = canvas.getBoundingClientRect(), k = r.width / GW, x = r.left + (at % GW) * k, y = r.top + (at / GW | 0) * k; for (let i = 0; i < 24; i++) fx.spark(x, y + 10, i % 3 ? '#ffd978' : '#fff6dc', .8); ui.float('Some left here', x, y - 4, '#fff3d6');
 }
 
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; crab.tick(dt); fx.draw(dt); if (!game) return;
   if (!paused) {
-    acc = Math.min(acc + dt, STEP * 4); while (acc >= STEP) { acc -= STEP; if (game.state === 'play') rub(); game.step(); }
+    acc = Math.min(acc + dt, STEP * 4); while (acc >= STEP) { acc -= STEP; if (game.state === 'play') rub(); game.step(); if (game.sim.t % 60 === 0) scraps(); }
     events(); ui.hud(game); crab.mood(game.danger > .6 && game.state === 'play' ? 'worry' : 'idle');
     if (game.state !== 'play') { lift(); disarm(); if (!ended && game.state === 'won') party(); ended += dt; if (ended > (game.state === 'won' ? 2.2 : .9)) { paused = true; ui.show(game.state, Object.assign(game, { index })); } }
   }
